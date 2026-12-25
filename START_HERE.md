@@ -1,0 +1,34 @@
+# Reflection · Milestone handoff
+
+## Current state
+
+**Milestone 1 passed on macOS arm64.** The [Blood package](kernel/package.blood) pins 0.0.23. The native executable at `kernel/build/packing` reproduces the Python event history, including alternate forks. Build products and the local toolchain are ignored. Follow the [evaluation and reproduction commands](docs/kernel-evaluation.md) to rebuild them.
+
+With `REFLECTION_ENGINE="$PWD/kernel/build/packing"` exported, 12 Python tests passed with zero failures or skips. Without it, 5 pass and 7 skip. All 4 Blood tests passed in development, release and AddressSanitizer runs. SQLite and DuckDB agreed with both expected summaries. The reference, SQL and original fixtures remain unchanged.
+
+Keep Blood experimental behind the process boundary. The scope ends here. No performance or Rust comparison has been run. Read [AGENTS.md](AGENTS.md), [vision](docs/vision.md) and [contract](docs/contract.md) before extending the experiment.
+
+## Milestone 1 · Completed experiment
+
+1. Run the baseline. Inspect the fixture, contract and expected events. Record the host OS, architecture and tool versions. Check for a Blood installation. Consult [the correct repository](https://github.com/anomalyco/blood) and [official releases](https://github.com/anomalyco/blood/releases) for the selected version. Use a project-local toolchain when necessary and permitted. Keep user-wide settings intact. Pin the version that actually works.
+2. Under `kernel/`, demonstrate parsing arguments, reading a small input and producing deterministic stdout. Use a minimal compiled test. Record any compatibility issue before relying on advanced language features.
+3. Implement a small event loop, a value snapshot with independently owned mutable state, and the two capacity policies in docs/contract.md. The executable must run without invoking Python. Begin with simple copies. Optimize only after a measurement.
+4. Compare the executable with the reference. Replace the example path with the actual binary.
+
+```sh
+export REFLECTION_ENGINE="$PWD/kernel/build/packing"
+python3 tools/demo.py --engine "$REFLECTION_ENGINE"
+python3 -m unittest discover -s tests -v
+python3 tools/demo.py --engine "$REFLECTION_ENGINE" --duckdb
+```
+
+5. Extend the tests with an input where the queue goes idle, a large backlog, and invalid input passed to the external process. Run the candidate 100 times on the same input. Verify identical bytes. Run the two branches in reversed evaluation order in a kernel test and compare each branch separately. Test that a deliberately broken assignment violates the single-occupancy rule.
+6. Write `docs/kernel-evaluation.md` with exact commands, host, compiler pin, pass/fail/skip counts, any concrete language issues and a recommendation. Update the current state above. If the compiler fails, keep the smallest reproduction and add tests that can run once it works.
+
+### Exit criteria
+
+Both valid fixtures and alternate fork times match the reference event for event. The standard fixture emits 36 data rows across both branches. Both SQL outcomes match the hand calculation. The candidate rejects malformed input. No mutable state crosses branches. A toolchain blocker leaves the Blood evaluation open. Never mark it passed using only the Python results.
+
+### Later questions
+
+Measure memory and throughput at increasing event counts up to 10 million, and measure the cost of 100 independent forks. Compare against an equivalent Rust implementation if the measurements justify it. These are future experiments. The first milestone needs no video ingestion, generative model, UI, cloud service, networking or general simulation language.

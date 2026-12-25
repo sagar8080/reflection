@@ -1,0 +1,11 @@
+namespace kernel.probe
+
+pub fn main() fails { std.sys.IoError, std.Malformed, std.Overflow } {
+    provide { std.sys.Host } {
+        let args = std.os.args()
+        if args.len() != 2 { fail std.Malformed { at: 0 } }
+        let fork = std.num.parse_u64(args[1])?
+        let data = std.sys.Fs.read_text(args[0])?
+        std.sys.Stdio.write_out("fork=$fork bytes=${data.len()}\n")?
+    }
+}

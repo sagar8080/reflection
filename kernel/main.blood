@@ -1,0 +1,41 @@
+namespace kernel
+
+priv fn write_branch(label: str, orders: Vec<Order>, events: Vec<Event>)
+    needs { std.sys.Stdio } fails { std.sys.IoError } {
+    let csv = ""
+    for event in events {
+        let kind = match event.kind {
+            .Arrive => "arrive",
+            .Start => "start",
+            .Finish => "finish",
+        }
+        csv.push("$label,${event.time},$kind,${orders[event.order].id},")
+        if event.station != 0 { std.text.push_u64(mut csv, event.station) }
+        csv.push("\n")
+    }
+    std.sys.Stdio.write_out(csv)?
+}
+
+priv fn run() needs { std.sys.Env, std.sys.Fs, std.sys.Stdio }
+    fails { Invalid, TimeOverflow, std.sys.IoError, std.Malformed } {
+    let args = std.os.args()
+    if args.len() != 2 { fail Invalid { message: "usage: packing <orders.csv> <fork_s>" } }
+    let fork = seconds(args[1], "fork_s")?
+    let orders = parse_orders(std.sys.Fs.read_text(args[0])?)?
+    let origin = snapshot(orders, fork)?
+    std.sys.Stdio.write_out("branch,t_s,kind,order_id,station\n")?
+    write_branch("baseline", orders, branch(origin, orders, 1)?)?
+    write_branch("extra", orders, branch(origin, orders, 2)?)?
+}
+
+pub fn main() -> u8 needs { std.sys.Env, std.sys.Fs, std.sys.Stdio } {
+    try {
+        run()?
+        0
+    } catch {
+        Invalid { message } => { std.sys.Stdio.eprintln(message); 1 },
+        TimeOverflow {} => { std.sys.Stdio.eprintln("completion exceeds u64 seconds"); 1 },
+        std.Malformed { .. } => { std.sys.Stdio.eprintln("expected UTF-8 input"); 1 },
+        _ => { std.sys.Stdio.eprintln("cannot read orders or write events"); 1 },
+    }
+}

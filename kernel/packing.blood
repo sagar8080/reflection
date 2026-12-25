@@ -1,0 +1,90 @@
+namespace kernel
+
+priv struct Order { id: str, arrival: u64, service: u64 }
+
+@derive(Copy, Eq)
+priv struct Running { order: u64, finish: u64 }
+
+@derive(Copy, Eq)
+priv enum Kind { Arrive, Start, Finish }
+
+@derive(Copy, Eq)
+priv struct Event { time: u64, kind: Kind, order: u64, station: u64 = 0 }
+
+// Orders never change. The FIFO is exactly orders[head..arrived] and the
+// future is orders[arrived..]. Only cursors, slots and history need copying.
+priv struct World {
+    now: u64 = 0,
+    head: u64 = 0,
+    arrived: u64 = 0,
+    capacity: u64 = 1,
+    slots: [Option<Running>; 2] = [.None, .None],
+    history: Vec<Event> = [],
+}
+
+@derive(Copy)
+priv struct TimeOverflow {}
+
+priv fn next_time(world: World, orders: Vec<Order>) -> Option<u64> {
+    let next: Option<u64> = .None
+    if world.arrived < orders.len() { next = .Some(orders[world.arrived].arrival) }
+    for slot in world.slots {
+        if slot is .Some(job) {
+            if job.finish <= (next ?? std.u64.MAX) { next = .Some(job.finish) }
+        }
+    }
+    next
+}
+
+// One timestamp is atomic. Release stations, enqueue arrivals, then dispatch.
+priv fn step(mut world: World, orders: Vec<Order>) fails { TimeOverflow } {
+    let time = world.now
+    for i in 0..world.capacity {
+        if world.slots[i] is .Some(job) {
+            if job.finish == time {
+                world.history.push(Event { time, kind: .Finish, order: job.order, station: i + 1 })
+                world.slots[i] = .None
+            }
+        }
+    }
+    while world.arrived < orders.len() && orders[world.arrived].arrival == time {
+        world.history.push(Event { time, kind: .Arrive, order: world.arrived })
+        world.arrived += 1
+    }
+    for i in 0..world.capacity {
+        if world.head == world.arrived { break }
+        if world.slots[i].is_none() {
+            let order = world.head
+            let duration = orders[order].service
+            if duration > std.u64.MAX - time { fail TimeOverflow {} }
+            world.slots[i] = .Some(Running { order, finish: time + duration })
+            world.history.push(Event { time, kind: .Start, order, station: i + 1 })
+            world.head += 1
+        }
+    }
+}
+
+priv fn snapshot(orders: Vec<Order>, fork: u64) -> World fails { TimeOverflow } {
+    let world = World {}
+    loop {
+        let .Some(time) = next_time(world, orders) else { break }
+        if time >= fork { break }
+        world.now = time
+        step(mut world, orders)?
+    }
+    world.now = fork
+    world
+}
+
+priv fn branch(origin: World, orders: Vec<Order>, capacity: u64) -> Vec<Event> fails { TimeOverflow } {
+    let world = origin.clone()
+    world.capacity = capacity
+    // Wake at the fork even between scheduled events, so added capacity
+    // can take an already waiting order immediately.
+    loop {
+        step(mut world, orders)?
+        let .Some(time) = next_time(world, orders) else { break }
+        world.now = time
+    }
+    world.history
+}

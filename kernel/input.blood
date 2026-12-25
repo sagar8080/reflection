@@ -1,0 +1,59 @@
+namespace kernel
+
+priv struct Invalid { message: str }
+
+priv fn seconds(value: str, field: str) -> u64 fails { Invalid } {
+    if !value.starts_with("+") {
+        let parsed: Option<u64> = try std.num.parse_u64(value)
+        if parsed is .Some(n) { return n }
+    }
+    fail Invalid { message: "expected unsigned decimal seconds for $field" }
+}
+
+// No valid field can contain a comma, newline or quote. A single pair
+// of surrounding CSV quotes is optional, including in the header.
+priv fn fields(line: str) -> Vec<str> {
+    let parts = line.split(",")
+    for part in mut parts {
+        if part.len() >= 2 && part.starts_with("\"") && part.ends_with("\"") {
+            part = part[1..part.len() - 1].clone()
+        }
+    }
+    parts
+}
+
+priv fn valid_id(id: str) -> bool {
+    for i in 0..id.len() {
+        let c = id.byte(i)
+        if !((c >= '0' && c <= '9') || (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z')) {
+            return false
+        }
+    }
+    !id.is_empty()
+}
+
+priv fn parse_orders(text: str) -> Vec<Order> fails { Invalid } {
+    let lines = text.lines()
+    if lines.is_empty() || fields(lines[0]) != ["order_id", "arrive_s", "service_s"] {
+        fail Invalid { message: "expected order_id,arrive_s,service_s header" }
+    }
+    let seen = Set.new<str>()
+    let orders = Vec.new<Order>()
+    for i in 1..lines.len() {
+        let row = fields(lines[i])
+        if row.len() != 3 {
+            fail Invalid { message: "expected three fields on line ${i + 1}" }
+        }
+        if !valid_id(row[0]) || !seen.insert(row[0].clone()) {
+            fail Invalid { message: "expected unique ASCII alphanumeric ID on line ${i + 1}" }
+        }
+        let arrival = seconds(row[1], "arrive_s")?
+        let service = seconds(row[2], "service_s")?
+        if service == 0 { fail Invalid { message: "service_s must be positive" } }
+        orders.push(Order { id: row[0].clone(), arrival, service })
+    }
+    orders.sort_by { a, b =>
+        if a.arrival == b.arrival { a.id.cmp(b.id) } else { a.arrival.cmp(b.arrival) }
+    }
+    orders
+}

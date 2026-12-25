@@ -1,0 +1,75 @@
+namespace kernel
+
+// Check the log without consulting the scheduler's slots.
+priv fn single_occupancy(events: Vec<Event>) -> bool {
+    let busy: [Option<u64>; 2] = [.None, .None]
+    for event in events {
+        if event.kind == .Arrive { continue }
+        if event.station < 1 || event.station > 2 { return false }
+        let index = event.station - 1
+        if event.kind == .Start {
+            if busy[index].is_some() { return false }
+            busy[index] = .Some(event.order)
+        } else {
+            if busy[index] != .Some(event.order) { return false }
+            busy[index] = .None
+        }
+    }
+    busy[0].is_none() && busy[1].is_none()
+}
+
+test "evaluation order leaves each history and the snapshot unchanged" {
+    let orders = parse_orders("order_id,arrive_s,service_s\nA,0,8\nB,1,6\nC,2,4\nD,5,3\nE,8,2\nF,9,3\n")?
+    let forward = snapshot(orders, 4)?
+    let baseline = branch(forward, orders, 1)?
+    let extra = branch(forward, orders, 2)?
+    let reverse = snapshot(orders, 4)?
+    let extra_first = branch(reverse, orders, 2)?
+    let baseline_last = branch(reverse, orders, 1)?
+    assert baseline == baseline_last
+    assert extra == extra_first
+    assert baseline != extra
+    assert single_occupancy(baseline)
+    assert single_occupancy(extra)
+    assert forward.history.len() == 4
+    assert reverse.history == forward.history
+    assert reverse.now == 4 && reverse.capacity == 1
+    assert reverse.head == 1 && reverse.arrived == 3
+    assert reverse.slots[0] == .Some(Running { order: 0, finish: 8 })
+    assert reverse.slots[1].is_none()
+    assert extra[4] == Event { time: 4, kind: .Start, order: 1, station: 2 }
+}
+
+test "editing one copy cannot overwrite prefix events or running work" {
+    let orders = parse_orders("order_id,arrive_s,service_s\nA,0,2\n")?
+    let origin = snapshot(orders, 2)?
+    let copy = origin.clone()
+    copy.history[0].time = 99
+    copy.slots[0] = .None
+    assert copy.history[0].time == 99 && copy.slots[0].is_none()
+    assert origin.history[0].time == 0
+    assert origin.slots[0].is_some()
+    assert origin.history.len() == 2
+    let events = branch(origin, orders, 2)?
+    assert events[2] == Event { time: 2, kind: .Finish, order: 0, station: 1 }
+}
+
+test "a second assignment to an occupied station fails the invariant" {
+    let orders = parse_orders("order_id,arrive_s,service_s\nA,0,2\nB,0,2\n")?
+    let origin = snapshot(orders, 0)?
+    let events = branch(origin, orders, 2)?
+    assert single_occupancy(events)
+    assert events[3].kind == .Start && events[3].station == 2
+    events[3].station = 1
+    events[5].station = 1
+    assert !single_occupancy(events)
+}
+
+test "the last representable finish is an event and later finishes fail" {
+    let orders = parse_orders("order_id,arrive_s,service_s\nA,0,18446744073709551615\nB,1,1\n")?
+    let origin = snapshot(orders, 0)?
+    let extra = branch(origin, orders, 2)?
+    assert extra[5] == Event { time: std.u64.MAX, kind: .Finish, order: 0, station: 1 }
+    let baseline = try branch(origin, orders, 1)
+    assert baseline.is_err()
+}
