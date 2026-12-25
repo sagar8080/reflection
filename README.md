@@ -2,7 +2,20 @@
 
 **Observe a process, query what happened, fork a moment in time and test a change.**
 
-Reflection is an open-source simulation engine in development. **Studio** turns a local video into tables you can query. The **robot experiments** explore what cameras can measure and predict. The **Blood kernel** forks a packing queue and compares two possible futures. Inferring simulation rules directly from footage is still a research goal.
+Reflection is an open-source simulation engine in development. **Studio** turns a local video into tables you can query. The **camera experiments** explore what we can measure, track and predict. The **Blood kernel** forks a packing queue and compares two possible futures. Inferring simulation rules directly from footage is still a research goal.
+
+## Is it the same object when it comes back into view?
+
+We used two calibrated cameras looking into a tank of zebrafish. We started from marked points, hid the fish IDs and removed points flagged as obscured. Reflection matched the views, reconstructed 3D positions and tried to keep the same tracking number when each fish reappeared.
+
+| How Reflection searched for a returning fish | Correct returns across 188 gaps |
+| --- | ---: |
+| Look near its last position | 110 (59%) |
+| Predict where it was heading | 132 (70%) |
+
+**The same number can hide a mistake.** Track 9 belonged to the same fish before and after one gap. During the gap, Reflection combined points from two different fish under that number. We counted it as a failure.
+
+Most of the improvement came from gaps lasting a quarter of a second to one second. The tracker retires an unused number after one second. [Explore the 3D replay, camera stills and scoring rules](docs/stereo.md).
 
 ## Where did the pink fabric go?
 

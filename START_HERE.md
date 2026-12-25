@@ -2,6 +2,10 @@
 
 ## Current state
 
+**Milestone 6 · Calibrated stereo and identity recovery.** The [3D-ZeF experiment](docs/stereo.md) starts from marked 2D observations. Predicting motion recovered 132 of 188 complete gaps on four reserved recordings. Whole-sequence identity F1 was 0.647. The published XYZ coordinates share the same camera observations. Independent physical accuracy, raw pixel detection and recovery beyond one second remain open. The research viewer and tracker are separate from Studio and the kernel. Treat all eight recordings as examined.
+
+Run `python3 -m unittest discover -s research/stereo -v` from the root with the [stereo dependencies](research/stereo/requirements.txt). The [reproduction steps](docs/stereo.md#inspect-the-replay) include a real-data shuffle audit and the offline 3D viewer. On macOS arm64, both demos agreed. With the external executable set, 13 replay, 10 Studio, 18 DROID, 10 stereo and 4 Blood tests passed with no skips.
+
 **Milestone 5 · Spatial evidence over time.** The [two-camera case study](docs/spatial.md) follows a pink region relative to manually outlined bin openings in DROID 27000. Ten of 13 before-and-after comparisons were unresolved. A separate query exposes 20 periods of agreement during high gripper readings. Use the [reproduction steps](docs/spatial.md#reproduce-and-inspect) to build the local viewer. Image-plane overlap and a gripper reading do not establish contact. Treat the six inspected episodes 25000 through 30000 in steps of 1000 as development material.
 
 On macOS arm64, the two demos below agreed. With the external executable configured, 13 replay tests, 10 Studio tests, 18 DROID tests and 4 Blood tests passed with no skips. Run the Python suites separately using `python3 -m unittest discover -s tests -v`, then replace `tests` with `studio` and `research/droid`. In `kernel/` run `blood check` and `BLOOD_NO_VERDICT_CACHE=1 blood test`. No Studio or kernel behavior changed.

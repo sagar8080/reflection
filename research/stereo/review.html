@@ -1,0 +1,155 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Reflection · Identity after occlusion</title>
+<style>
+:root{color-scheme:dark;--mint:#77e9cc;--gold:#ffc47d;--edge:#30474f;--faded:#afc4cc;font:15px system-ui;color:#eff8fa;background:#0b151b}
+body{max-width:1100px;margin:auto;padding:26px 4vw 60px;font-variant-numeric:tabular-nums}
+header,nav,.row,.controls{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:10px}
+header,b,.mint{color:var(--mint)}header{font-weight:650}.gold{color:var(--gold)}
+h1{font-size:clamp(24px,3.5vw,38px);letter-spacing:-.035em;margin:20px 0 4px}
+p,small,label,figcaption{color:var(--faded);line-height:1.5}p{margin:5px 0 12px}
+button,select{font:inherit;color:inherit;background:#1b2c35;border:1px solid var(--edge);border-radius:7px;padding:7px 11px;cursor:pointer;max-width:100%}
+button:hover,select:hover{border-color:var(--mint)}
+#play{background:var(--mint);color:#092923;font-weight:650;min-width:80px}
+nav,.controls{justify-content:flex-start;margin:16px 0}
+.grid{display:grid;grid-template-columns:minmax(0,2.2fr) minmax(250px,1fr);gap:16px}
+section,aside{border:1px solid var(--edge);border-radius:13px;padding:16px;background:#122129;min-width:0}
+#tank{width:100%;aspect-ratio:1.95;display:block;cursor:grab;touch-action:none}
+input{accent-color:var(--mint)}#seek{display:block;width:100%;margin:6px 0}
+#bar{height:7px;border-radius:4px;background:#405866;overflow:hidden}#missing{background:#ffc47d;height:100%}
+aside strong{display:block;font-size:20px;margin-bottom:4px}
+article{margin:12px 0;border-top:1px solid var(--edge);padding-top:12px}
+article p{margin-bottom:0}
+#gallery{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
+figure{margin:0}svg{display:block;width:100%;border-radius:6px;margin:6px 0;cursor:zoom-in}
+dialog{max-width:90vw;border:1px solid var(--edge);background:#0b151b;border-radius:10px}
+dialog svg{width:min(84vw,130vh);cursor:zoom-out}
+@media(max-width:790px){.grid,#gallery{grid-template-columns:1fr}body{padding:14px}section,aside{padding:12px}}
+</style>
+<header>Reflection / Stereo replay <small>3D-ZeF · Test recordings · 60 frames/s</small></header>
+<h1>Did the same track come back?</h1>
+<p>Each dot comes from matching two marked camera observations. During an overlap we withhold the affected view. Drag the tank to rotate it.</p>
+<nav><button id="good">Recovery</button><button id="switch">ID change</button><button id="reuse">Reused ID</button>
+<select id="gap" aria-label="All scored gaps"></select></nav>
+<div class="grid">
+<section>
+<div class="row"><strong id="scene"></strong><select id="method" aria-label="Motion assumption"><option value="velocity">Predict motion</option><option value="hold">Hold position</option></select></div>
+<canvas id="tank" aria-label="Rotatable reconstructed tracks in aquarium coordinates"></canvas>
+<div class="row"><small><span class="mint">● Prior track</span> &nbsp; <span class="gold">● Different return ID</span> &nbsp; ● Other matches</small><label><input id="truth" type="checkbox" checked> Reference ring</label></div>
+<div class="controls"><button id="play">Play</button><button id="before">Before</button><button id="during">Gap</button><button id="after">Return</button><button id="reset">Reset view</button></div>
+<div id="bar"><div id="missing"></div></div>
+<input type="range" id="seek" aria-label="Frame">
+<div class="row"><output id="frame"></output><small>Amber band · missing stereo observation</small></div>
+</section>
+<aside>
+<strong id="duration"></strong><p id="span"></p>
+<article id="velocity"></article><article id="hold"></article>
+<small>The ring shows the published reference point for the selected subject. It may be estimated during an overlap. It is hidden from the tracker. Colors follow track numbers, even when an ID moves to another subject.</small>
+</aside>
+</div>
+<h2>Camera evidence</h2>
+<p id="caption"></p><div id="gallery"></div>
+<dialog id="zoom"><button id="close">Close</button><div id="big"></div></dialog>
+<p><small>Source · Pedersen et al., 3D-ZeF (CVPR 2020), Aalborg University. Coordinates in cm. This research viewer is generated locally from annotations. The example photos are included for review only.</small></p>
+<script>
+const {gaps,tracks,reference,images} = /* REPLAY */;
+const $=id=>document.getElementById(id);
+const seek=$('seek'),gap=$('gap'),tank=$('tank');
+const teal='#77e9cc',amber='#ffc47d';
+let g, timer, angle=-.53, tilt=.48, drag;
+const explanation={recovered:'Same ID on both sides. It was unused throughout the gap.',id_reused:'Same number, but another match used it during the gap.',id_changed:'A different track number was assigned on return.',pair_missing:'One or both endpoints lack a correct stereo pair.'};
+const title={recovered:'Recovered',id_reused:'ID reused',id_changed:'ID changed',pair_missing:'Missing pair'};
+gaps.forEach((x,i)=>gap.add(new Option((i+1)+' / '+gaps.length+' · Seq '+x.seq+' · Subject '+x.subject+' · '+x.a+'–'+x.b,i)));
+function paint(){
+ const n=+seek.value, m=$('method').value, col=m==='velocity'?4:3;
+ const prior=g[m[0]+'p'], resumed=g[m[0]+'r'];
+ const ctx=tank.getContext('2d'),w=tank.clientWidth,h=tank.clientHeight,d=devicePixelRatio;
+ tank.width=Math.round(w*d);tank.height=Math.round(h*d);ctx.scale(d,d);
+ const scale=Math.min(w/46,h/38);
+ function project([x,y,z]){
+   x-=14.5;y-=14.5;z-=7.5;
+   const a=Math.cos(angle)*x+Math.sin(angle)*y, b=-Math.sin(angle)*x+Math.cos(angle)*y;
+   return [w/2+scale*a,h/2+scale*(b*Math.sin(tilt)+z*Math.cos(tilt))];
+ }
+ function line(p,q,color,width=1){
+   ctx.strokeStyle=color;ctx.lineWidth=width;ctx.beginPath();ctx.moveTo(...project(p));ctx.lineTo(...project(q));ctx.stroke();
+ }
+ for(const z of [0,15])for(const x of [0,29]){
+   line([x,0,z],[x,29,z],'#4b6e79');line([0,x,z],[29,x,z],'#4b6e79');line([x,z?29:0,0],[x,z?29:0,15],'#4b6e79');
+ }
+ for(let i=5;i<29;i+=5){line([i,0,15],[i,29,15],'#243b46');line([0,i,15],[29,i,15],'#243b46')}
+ ctx.font='12px system-ui';ctx.fillStyle='#afc4cc';
+ for(const [s,p] of [['X',[29,0,0]],['Y',[0,29,0]],['Z',[0,0,15]]])ctx.fillText(s,...project(p));
+ const color=id=>id===prior?teal:id===resumed?amber:'#92aab9';
+ let last=new Map();
+ for(let f=Math.max(1,n-45);f<=n;f++){
+  const current=new Map();
+  for(const point of tracks[g.seq][f-1]){
+    const id=point[col];current.set(id,point);
+    if(last.has(id))line(last.get(id),point,color(id),id===prior||id===resumed?2:1);
+  }
+  last=current;
+ }
+ for(const [id,p] of last){
+   const [x,y]=project(p);ctx.fillStyle=color(id);ctx.beginPath();ctx.arc(x,y,4,0,2*Math.PI);ctx.fill();
+   ctx.fillText('#'+id,x+6,y-5);
+ }
+ if($('truth').checked){
+   ctx.strokeStyle='white';ctx.lineWidth=1.6;ctx.beginPath();ctx.arc(...project(reference[g.seq][n-1][g.subject-1]),9,0,2*Math.PI);ctx.stroke();
+ }
+ $('frame').textContent='Frame '+n+' · '+((n-1)/60).toFixed(2)+' s';
+}
+function stop(){clearInterval(timer);timer=null;$('play').textContent='Play'}
+function jump(n){stop();seek.value=n;paint()}
+function gallery(){
+ const target=$('gallery');target.replaceChildren();
+ const has=g.seq===8 && images['T'+(g.a-1)] && images['T'+(g.b+1)];
+ $('caption').textContent=has?'Top and front views. Rings show the reference annotation. Amber marks a withheld view. Select a still to enlarge.':'The three featured examples have optional paired stills. All scored gaps have 3D replay.';
+ if(!has)return;
+ [g.a-1, Math.floor((g.a+g.b)/2), g.b+1].forEach((n,j)=>{
+  const figure=document.createElement('figure'), row=reference[g.seq][n-1][g.subject-1];
+  figure.innerHTML='<figcaption>'+['Before','During','Return'][j]+' · Frame '+n+'</figcaption>';
+  for(const [v,i] of [['T',3],['F',6]]){
+   const src=images[v+n];if(!src)continue;
+   const svg=document.createElementNS('http://www.w3.org/2000/svg','svg');svg.setAttribute('viewBox','0 0 2704 1520');
+   svg.innerHTML='<image width="2704" height="1520" href="data:image/jpeg;base64,'+src+'"/><circle cx="'+row[i]+'" cy="'+row[i+1]+'" r="74" fill="none" stroke="#132126" stroke-width="22"/><circle cx="'+row[i]+'" cy="'+row[i+1]+'" r="74" fill="none" stroke="'+(row[i+2]?amber:teal)+'" stroke-width="13"/>';
+   svg.onclick=()=>{$('big').replaceChildren(svg.cloneNode(true));$('zoom').showModal()};figure.append(svg);
+  }
+  target.append(figure);
+ });
+}
+function choose(i){
+ gap.value=i;g=gaps[i];
+ seek.min=Math.max(1,g.a-45);seek.max=Math.min(tracks[g.seq].length,g.b+45);
+ $('scene').textContent='Sequence '+g.seq+' · Subject '+g.subject;
+ $('duration').textContent=(g.b-g.a+1)+' frames missing';
+ $('span').textContent='Frames '+g.a+'–'+g.b+' · '+((g.b-g.a+1)/60).toFixed(3)+' seconds';
+ const pct=100/(+seek.max-seek.min+1);
+ $('missing').style.marginLeft=(g.a-seek.min)*pct+'%';$('missing').style.width=(g.b-g.a+1)*pct+'%';
+ for(const m of ['velocity','hold']){
+  const label=id=>id===null?'—':'#'+id;
+  $(m).innerHTML='<div class="row">'+(m==='hold'?'Hold position':'Predict motion')+'<b>'+label(g[m[0]+'p'])+' → '+label(g[m[0]+'r'])+'</b></div><p>'+title[g[m]]+' · '+explanation[g[m]]+'</p>';
+ }
+ jump(g.b+1);gallery();
+}
+const feature=(subject,a)=>choose(gaps.findIndex(x=>x.seq===8&&x.subject===subject&&x.a===a));
+$('good').onclick=()=>feature(10,218);$('switch').onclick=()=>feature(9,791);$('reuse').onclick=()=>feature(10,285);
+gap.onchange=()=>choose(+gap.value);seek.oninput=()=>jump(+seek.value);
+$('before').onclick=()=>jump(g.a-1);$('during').onclick=()=>jump(Math.floor((g.a+g.b)/2));$('after').onclick=()=>jump(g.b+1);
+$('method').onchange=$('truth').onchange=window.onresize=paint;
+$('play').onclick=()=>{
+ if(timer)return stop();
+ if(+seek.value>g.b)jump(+seek.min);
+ $('play').textContent='Pause';
+ timer=setInterval(()=>{seek.stepUp();paint();if(+seek.value===+seek.max)stop()},1000/15);
+};
+$('reset').onclick=()=>{angle=-.53;tilt=.48;paint()};
+tank.onpointerdown=e=>{tank.setPointerCapture(e.pointerId);drag=[e.clientX,e.clientY,angle,tilt]};
+tank.onpointermove=e=>{if(drag){angle=drag[2]+(e.clientX-drag[0])/110;tilt=Math.max(-1.45,Math.min(1.45,drag[3]+(e.clientY-drag[1])/110));paint()}};
+tank.onlostpointercapture=()=>drag=null;
+$('close').onclick=$('big').onclick=()=>$('zoom').close();
+feature(10,218);
+</script>
+</html>
