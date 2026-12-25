@@ -1,0 +1,6 @@
+{
+  "events": "SELECT t_s, kind, value, unit\nFROM events\nORDER BY t_s, kind",
+  "frames": "SELECT t_s, frame_no, brightness_pct, change_pct\nFROM frames\nORDER BY t_s",
+  "audio": "SELECT t_s, end_s, rms_dbfs, peak_dbfs\nFROM audio\nORDER BY rms_dbfs DESC, t_s",
+  "both": "SELECT v.t_s, v.frame_no, a.value AS dbfs\nFROM events v JOIN events a\n  ON round(abs(v.t_s - a.t_s), 6) <= 0.2\nWHERE v.kind = 'Visual change'\n  AND a.kind = 'Loud audio'\nORDER BY v.t_s, a.t_s"
+}

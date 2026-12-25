@@ -26,6 +26,8 @@ ORDER BY t_s, kind
 
 Studio measures changes in pixel brightness and audio levels. A spike could come from a camera cut, a passing object or a lighting change. Check the footage to see which explanation fits. Processing stays on your Mac. Opening another video replaces the temporary index.
 
+**How do we check the measurements?** The sample alone would still look right if Studio reported zero brightness for every frame. We also generate a lossless movie and count exactly how many pixels turn white or black. For audio, we vary the duration of a sound while keeping its peak fixed. [See which deliberate mistakes the tests caught](docs/studio.md#testing-the-tests). These checks use generated inputs. Accuracy on everyday recordings remains unmeasured.
+
 ### Launch Studio from source
 
 On Apple Silicon with Rust, Xcode Command Line Tools and Python 3.13 installed, run these commands from the project root. See [setup and verification](docs/studio.md) for the existing `pulse-venv` environment and the macOS app bundle.

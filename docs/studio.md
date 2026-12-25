@@ -48,6 +48,33 @@ ORDER BY v.t_s, a.t_s
 
 On the generated sample this returns delays of 0 and 1 second. A coincidence shows temporal proximity alone. It cannot establish that one event caused another.
 
+## Testing the tests
+
+Each row below describes one change applied to a separate temporary copy. We ran the relevant tests with each fault inserted, then repeated the experiment after extending the tests. We built a separate Blood executable for each packing fault. A successful run of the unmodified code served as the control.
+
+| Deliberate fault | At `186be58` | After audit |
+| --- | --- | --- |
+| Report zero brightness for every sample | Missed | Caught |
+| Use peak amplitude for RMS | Missed | Caught |
+| Raise the visual threshold from 12% to 20% | Missed | Caught |
+| Suppress all loud events | Caught | Caught |
+| Shift frame times by 100 ms | Caught | Caught |
+| Add one to the decoded frame number | Caught | Caught |
+| Reverse the packing order of simultaneous arrivals | Caught by external tests | Caught |
+| Run both branches with one station | Caught by external tests | Caught |
+| Process events at the fork before copying state | Caught by Blood tests | Caught |
+
+The cases were chosen by hand. The counts describe these specific faults only. For example, the original sample has two very large scene changes. Both clear either threshold. A separate lossless video now flips 621 and 623 pixels out of 5,184, on opposite sides of 12%, then varies the pixel masks. For audio, three windows with the same peak but different energies must give three different RMS levels across multiple packet sizes.
+
+The audit also found an existing error. Subtracting 4.0 from 4.2 in floating point yielded 0.20000000000000018, outside the inclusive 200 ms window. The [actual desktop query](../studio/presets.json) now rounds the difference to the index's microsecond precision. Its test checks offsets of 199,999, 200,000 and 200,001 microseconds in both directions. It failed on the original SQL. The test executes the preset directly in DuckDB and does not automate the native player.
+
+For packing, the [generated workload test](../tests/test_engine.py) computes each order's earliest possible start from station availability, independently of the event loop. It checks both complete histories for 100 workloads per seed. Seeds 712 (default) and 777274919 (drawn during the audit) both passed. To replay the second run from the project root with a built engine, use
+
+```sh
+export REFLECTION_ENGINE="$PWD/kernel/build/packing"
+REFLECTION_TEST_SEED=777274919 python3 -m unittest discover -s tests -k generated_schedules -v
+```
+
 ## Measurement model
 
 [The worker](../studio/observe.py) keeps a common clock for both tracks. Presentation time in seconds is the frame timestamp multiplied by its time base, minus the container start time (zero if missing). Missing frame timestamps cause an error. The one-based decoded frame number identifies the source frame. Dividing frame number by nominal FPS would misplace events in variable-rate movies.
@@ -68,8 +95,8 @@ The `audio` table retains occupied windows only. A missing window differs from r
 
 Tested on macOS 27.2.1 arm64 with Python 3.13.5, PyAV 19.1.0, NumPy 2.4.4, DuckDB 2.0.1, Rust 1.99.1, Tauri 2.12.5 and Tauri CLI 2.11.2. The native shell handles file selection and playback access. The interface uses local HTML, CSS and JavaScript without a frontend build server. The Blood replay executable stays independent.
 
-- **7 Studio tests passed** with no failures or skips. [The suite](../studio/test_observe.py) generates temporary fixtures for known changes, timestamp gaps, opposite stereo channels, irregular video timing, silent footage, source identity, invalid input, SQL restrictions and result limits.
-- **12 replay tests and 4 Blood tests passed** with the external engine enabled. SQLite and DuckDB retained the original packing totals.
+- **10 Studio tests passed** with no failures or skips. [The suite](../studio/test_observe.py) generates temporary fixtures for known changes, timestamp gaps, opposite stereo channels, irregular video timing, silent footage, source identity, invalid input, SQL restrictions and result limits.
+- **13 replay tests and 4 Blood tests passed** with the external engine enabled. SQLite and DuckDB retained the original packing totals.
 - The native app loaded the generated sample and a separately selected MP4. The sample gave 60 visual samples, 120 audio windows and 4 events. The 200 ms coincidence query returned only second 4. Selecting that row displayed the sunset frame. The native player advanced from second 8. No private recordings were used.
 - `cargo fmt --check`, `cargo clippy --locked --features custom-protocol -- -D warnings` and `node --check ui/app.js` passed from `studio/`. The Tauri CLI emitted a Windows static runtime deprecation warning while bundling for macOS. It did not block the build.
 

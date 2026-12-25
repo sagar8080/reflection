@@ -2,17 +2,6 @@ const $ = id => document.getElementById(id);
 const player = $('player');
 const {invoke, convertFileSrc} = window.__TAURI__.core;
 let clip, running = false;
-const examples = {
-  events: 'SELECT t_s, kind, value, unit\nFROM events\nORDER BY t_s, kind',
-  frames: 'SELECT t_s, frame_no, brightness_pct, change_pct\nFROM frames\nORDER BY t_s',
-  audio: 'SELECT t_s, end_s, rms_dbfs, peak_dbfs\nFROM audio\nORDER BY rms_dbfs DESC, t_s',
-  both: `SELECT v.t_s, v.frame_no, a.value AS dbfs
-FROM events v JOIN events a
-  ON abs(v.t_s - a.t_s) <= 0.2
-WHERE v.kind = 'Visual change'
-  AND a.kind = 'Loud audio'
-ORDER BY v.t_s`,
-};
 
 for (let x = 24; x < 620; x += 6) {
   const line = document.createElementNS('http://www.w3.org/2000/svg', 'path');
@@ -206,13 +195,14 @@ async function run() {
   }
 }
 function highlight() {
+  if (!clip) return;
   for (const button of $('examples').children) {
-    button.classList.toggle('active',examples[button.dataset.query] === $('sql').value);
+    button.classList.toggle('active',clip.examples[button.dataset.query] === $('sql').value);
   }
 }
 function preset(name) {
   if (running) return;
-  $('sql').value = examples[name];
+  $('sql').value = clip.examples[name];
   highlight();
   return run();
 }

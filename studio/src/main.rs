@@ -93,6 +93,8 @@ async fn load_clip(app: tauri::AppHandle, sample: bool) -> Result<Value, String>
         let db = dir.path().join("observations.duckdb");
         let bytes = output(python("observe.py").arg("index").arg(db).arg(&path), "")?;
         let mut data: Value = serde_json::from_slice(&bytes).map_err(|e| e.to_string())?;
+        data["examples"] =
+            serde_json::from_str(include_str!("../presets.json")).map_err(|e| e.to_string())?;
         app.asset_protocol_scope()
             .allow_file(&path)
             .map_err(|e| e.to_string())?;

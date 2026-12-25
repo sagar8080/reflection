@@ -1,6 +1,8 @@
 """Process conformance checks for the v0 packing contract."""
+import csv
 import os
 from pathlib import Path
+import random
 import subprocess
 import sys
 import tempfile
@@ -45,6 +47,38 @@ class TestEngine(unittest.TestCase):
         for fork in (0, 1000):
             with self.subTest(fork=fork):
                 check(ENGINE, self.source, fork)
+
+    def test_generated_schedules(self):
+        # Independent of replay.simulate: reserve each job's earliest possible
+        # station in FIFO order. Station 2's first free time is the fork.
+        seed = int(os.getenv("REFLECTION_TEST_SEED", "712"))
+        rng = random.Random(seed)
+        for case in range(100):
+            horizon = rng.choice((1, 12, 150, 500))
+            jobs = [(rng.randrange(horizon), f"J{i}", rng.randint(1, 20))
+                    for i in range(rng.randint(1, 60))]
+            rng.shuffle(jobs)
+            fork = rng.randrange(horizon + 30)
+            with self.subTest(seed=seed, case=case, fork=fork):
+                self.source.write_text(HEADER + "".join(
+                    f"{key},{at},{duration}\n" for at, key, duration in jobs))
+                result = subprocess.run([ENGINE, self.source, str(fork)], check=True,
+                                        capture_output=True, text=True, timeout=30)
+                header, *actual = csv.reader(result.stdout.splitlines())
+                self.assertEqual(header, ["branch", "t_s", "kind", "order_id", "station"])
+                expected = []
+                for branch, free in [("baseline", [0]), ("extra", [0, fork])]:
+                    events = []
+                    for at, key, duration in sorted(jobs):
+                        start, slot = min((max(at, t), i) for i, t in enumerate(free))
+                        free[slot] = start + duration
+                        # Sort equal timestamps by phase, station and ASCII ID.
+                        events.extend([(at, 1, "", key), (start, 2, str(slot + 1), key),
+                                       (free[slot], 0, str(slot + 1), key)])
+                    kinds = ("finish", "arrive", "start")
+                    expected.extend([branch, str(t), kinds[phase], key, station]
+                                    for t, phase, station, key in sorted(events))
+                self.assertEqual(actual, expected)
 
     def test_empty_and_csv_boundaries(self):
         for text in (HEADER, HEADER.rstrip(),

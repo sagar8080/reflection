@@ -2,13 +2,13 @@
 
 ## Current state
 
-**Milestone 2 · Local recording queries.** [Reflection Studio](docs/studio.md) uses a Tauri window, Python, PyAV and DuckDB. Open a video or try the generated clip, run SQL and select a timestamp to seek. Seven Studio tests passed on macOS arm64. The app is a development build tied to the checkout and local Python environment. Run `python3 -m unittest discover -s studio -v` separately with the Studio dependencies installed. The [observation notes](docs/studio.md) cover timing, queries, measurements and open questions.
+**Milestone 2 · Local recording queries.** [Reflection Studio](docs/studio.md) uses a Tauri window, Python, PyAV and DuckDB. Open a video or try the generated clip, run SQL and select a timestamp to seek. Ten Studio tests passed on macOS arm64. The app is a development build tied to the checkout and local Python environment. Run `python3 -m unittest discover -s studio -v` separately with the Studio dependencies installed. The [test audit](docs/studio.md#testing-the-tests) covers faults the original suite missed and the 200 ms matching fix.
 
 Studio and the simulation kernel remain independent. There is no automatic conversion from video to simulation rules. Live capture, object tracking and persistent world versions remain open.
 
 **Milestone 1 passed on macOS arm64.** The [Blood package](kernel/package.blood) pins 0.0.23. The native executable at `kernel/build/packing` reproduces the Python event history, including alternate forks. Build products and the local toolchain are ignored. Follow the [evaluation and reproduction commands](docs/kernel-evaluation.md) to rebuild them.
 
-With `REFLECTION_ENGINE="$PWD/kernel/build/packing"` exported, 12 Python tests passed with zero failures or skips. Without it, 5 pass and 7 skip. All 4 Blood tests passed in development, release and AddressSanitizer runs. SQLite and DuckDB agreed with both expected summaries. The reference, SQL and original fixtures remain unchanged.
+With `REFLECTION_ENGINE="$PWD/kernel/build/packing"` exported, 13 Python replay tests passed with zero failures or skips. Without it, 5 pass and 8 skip. All 4 Blood tests passed in development, release and AddressSanitizer runs. SQLite and DuckDB agreed with both expected summaries. The reference, SQL and original fixtures remain unchanged.
 
 Keep Blood experimental behind the process boundary. No kernel performance or Rust comparison has been run. Read [AGENTS.md](AGENTS.md), [vision](docs/vision.md) and [contract](docs/contract.md) before extending the experiment.
 
