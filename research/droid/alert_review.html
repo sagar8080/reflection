@@ -1,0 +1,105 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Reflection · Gripper warnings</title>
+<style>
+:root{color-scheme:dark;background:#11181d;color:#f1f5f7;font:16px system-ui;--accent:#9decd3;--dim:#b1c1ca;--border:#364650}
+body{max-width:1032px;padding:32px 5vw;margin:auto}
+header,nav,.bar{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+header{font-weight:650;color:var(--accent)}
+h1{font-size:clamp(24px,4vw,38px);letter-spacing:-.035em;margin:24px 0 8px}
+p,small,label,figcaption{line-height:1.6;color:var(--dim)}
+p{margin:4px 0 14px}
+nav{border-block:1px solid var(--border);padding:14px 0;margin:18px 0}
+select,button{font:inherit;border:1px solid var(--border);border-radius:7px;background:#1a2830;padding:7px 10px;cursor:pointer}
+button:hover,select:hover{border-color:var(--accent)}
+button:disabled{opacity:.45}
+section{display:grid;gap:14px;grid-template-columns:repeat(3,1fr);margin:16px 0}
+figure{margin:0}
+img{display:block;width:100%;aspect-ratio:16/9;border-radius:8px;background:#22323c}
+figcaption{padding-top:6px;font-size:14px}
+strong{font-size:20px;color:var(--accent)}
+#outcome[data-error=true]{color:#ffbf87}
+#trace{background:#172229;border-radius:8px;padding:15px 18px 8px}
+svg{display:block;width:100%;height:126px;margin:8px 0}
+input[type=range]{width:100%;accent-color:var(--accent);margin:12px 0}
+@media(max-width:630px){section{grid-template-columns:1fr}body{padding-top:18px}}
+</style>
+<header>Reflection / Change warnings <small>DROID · Local review</small></header>
+<h1>Did the gripper move in the next second?</h1>
+<p>The camera sees the first two frames. A change counts when the recorded signal moves at least 10 points from its value at the decision, even if it moves back.</p>
+<nav>
+<label>Result <select id="filter"><option>All</option><option selected>False alarm</option><option>Miss</option><option>Hit</option><option>Correct silence</option></select></label>
+<label><input id="quiet" type="checkbox" checked> Quiet starts only</label>
+<div><button id="prev">← Back</button> <button id="next">Next →</button></div>
+</nav>
+<div class="bar"><strong id="outcome"></strong><output id="position"></output></div>
+<input type="range" min="0" step="1" id="index" aria-label="Select decision">
+<main>
+<div class="bar"><b id="source"></b><small id="details"></small></div>
+<section>
+<figure><img alt="Camera 200 milliseconds earlier"><figcaption></figcaption></figure>
+<figure><img alt="Camera at decision time"><figcaption></figcaption></figure>
+<figure><img alt="Camera at the logged outcome"><figcaption></figcaption></figure>
+</section>
+<div id="trace">
+<div class="bar"><b>Recorded signal · 0–100</b><output id="delta"></output></div>
+<svg viewBox="0 0 900 120" preserveAspectRatio="none" role="img" aria-label="Signal before and after decision">
+<rect id="band" x="150" width="750" fill="#9decd320"/>
+<path d="M150 0V120" stroke="#ddd" stroke-dasharray="4 4"/>
+<polyline id="line" fill="none" stroke="#9decd3" stroke-width="3"/>
+<circle id="marker" r="5" fill="#ffbf87"/>
+</svg>
+<div class="bar"><small>−0.2 s · dashed line marks decision</small><small>+1 second</small></div>
+</div>
+<p id="reason"></p>
+<small>Shading shows the 10-point margin. The dot marks the outcome frame. The score is a model output, not a probability. Quiet means the previous 200 ms spanned less than 2 points. Only the review uses the sensor log.</small>
+</main>
+<script>
+const rows = /* DECISIONS */;
+const images = /* IMAGES */;
+const $ = id => document.getElementById(id);
+const result = r => r.warn ? (r.changed ? 'Hit' : 'False alarm') : (r.changed ? 'Miss' : 'Correct silence');
+const index = $('index');
+let matches;
+function refresh(){
+  matches = rows.filter(r => (!$('quiet').checked || r.quiet) &&
+    ($('filter').value === 'All' || $('filter').value === result(r)));
+  index.max = Math.max(0,matches.length-1);
+  index.value = 0;
+  draw();
+}
+function draw(){
+  const i = +index.value, r = matches[i];
+  $('prev').disabled = i === 0;
+  $('next').disabled = i >= matches.length-1;
+  $('position').textContent = r ? (i+1)+' of '+matches.length : '0 decisions';
+  $('outcome').textContent = r ? result(r) : 'No matching decisions';
+  document.querySelector('main').hidden = !r;
+  if (!r) return;
+  $('outcome').dataset.error = String(r.warn !== r.changed);
+  $('source').textContent = 'Episode '+r.episode+' · Frame '+r.frame;
+  $('details').textContent = (r.quiet?'Quiet start':'Already varying')+' · Pixel change baseline '+(r.motion?'warned':'stayed silent');
+  const offset = r.frames[2]-r.frame;
+  const labels = ['−200 ms', 'Decision', (r.changed?'First crossing':'End')+' · +'+Math.round(offset*1000/15)+' ms'];
+  document.querySelectorAll('figure').forEach((f,j)=>{
+    f.querySelector('img').src='data:image/jpeg;base64,'+images[r.episode][r.frames[j]];
+    f.querySelector('figcaption').textContent=labels[j]+' · Frame '+r.frames[j];
+  });
+  const start = r.trace[3], y = s=>110-s;
+  $('line').setAttribute('points',r.trace.map((s,n)=>[n*50,y(s)].join(',')).join(' '));
+  $('band').setAttribute('y',y(start)-10);
+  $('band').setAttribute('height',20);
+  $('marker').setAttribute('cx',(offset+3)*50);
+  $('marker').setAttribute('cy',y(r.trace[offset+3]));
+  $('delta').textContent = 'Largest change '+Math.max(...r.trace.slice(4).map(s=>Math.abs(s-start))).toFixed(1)+' points';
+  $('reason').textContent = 'Camera score '+r.score.toFixed(4)+(r.warn?' reached ':' fell below ')+'the warning threshold of '+r.cut.toFixed(4)+'.';
+}
+$('filter').onchange = $('quiet').onchange = refresh;
+index.oninput = draw;
+$('prev').onclick = ()=>{index.stepDown();draw()};
+$('next').onclick = ()=>{index.stepUp();draw()};
+refresh();
+</script>
+</html>

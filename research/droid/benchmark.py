@@ -79,12 +79,20 @@ def origins(episode, horizon):
     return t[episode[t - LAG] == episode[t + horizon]]
 
 
-def ridge(train, labels, test):
+def fit_ridge(train, labels):
     """Unit ridge penalty. Center on training data for a free intercept."""
     mean_x, mean_y = train.mean(axis=0), labels.mean(axis=0)
     x = train - mean_x
     weights = np.linalg.solve(x.T @ x + np.eye(x.shape[1]), x.T @ (labels - mean_y))
-    return np.clip((test - mean_x) @ weights + mean_y, 0, 1)
+
+    def apply(test):
+        return np.clip((test - mean_x) @ weights + mean_y, 0, 1)
+
+    return apply
+
+
+def ridge(train, labels, test):
+    return fit_ridge(train, labels)(test)
 
 
 def features(log, pixels, t):

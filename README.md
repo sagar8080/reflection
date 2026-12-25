@@ -4,7 +4,20 @@
 
 Reflection is an open-source simulation engine in development. **Studio** turns a local video into tables you can query. The **robot experiment** tests what a camera can predict. The **Blood kernel** forks a packing queue and compares two possible futures. Inferring simulation rules directly from footage is still a research goal.
 
-## Can a wrist camera predict what a robot will do next?
+## Can a camera warn us before a robot gripper moves?
+
+We gave a model two wrist-camera images taken 0.2 seconds apart. Once a second, it decided whether to warn. We checked each warning against the robot's sensor log. A change counted if the reading moved at least 10 points on a 0–100 scale within the next second.
+
+| Across 23 recordings | Changes caught | Changes missed | False alarms |
+| --- | ---: | ---: | ---: |
+| All 562 decisions | 82 | 54 | 166 |
+| The 474 times the gripper started still | 36 | 39 | 155 |
+
+**When the gripper started still, fewer than one in five warnings came true.** The model was better at spotting movement already underway. We’re keeping its predictions separate from the events Reflection records.
+
+We also caught a problem with the data. One recording had a different ID but matched a training example for all 283 frames of robot position data. We excluded it before scoring. [Inspect the false alarms, compare simpler rules and reproduce the test](docs/change-warnings.md).
+
+## Can a wrist camera predict the next sensor reading?
 
 We used 80 real robot demonstrations to teach a small model to read a signal associated with the gripper from video. We set aside 20 more demonstrations for testing. At each step the model saw two frames and we hid the rest. Then we checked its prediction against the robot's log.
 
@@ -15,7 +28,7 @@ We used 80 real robot demonstrations to teach a small model to read a signal ass
 | 0.2 seconds | 10.79 | **10.58** | 12 of 20 |
 | 1 second | **18.88** | 21.61 | 5 of 20 |
 
-The forecast barely helped at 0.2 seconds. At one second it usually made things worse. In one example the camera estimated 7, predicted 86 and the log showed 0. The next challenge is detecting when a change is about to happen.
+The forecast barely helped at 0.2 seconds. At one second it usually made things worse. In one example the camera estimated 7, predicted 86 and the log showed 0. This result led to the warning experiment above.
 
 The log calls this signal `motor_6`. It cannot tell us whether the robot picked something up. [See the math, replay the misses and reproduce the experiment](docs/world-models.md) or [inspect the scores](research/droid/results.csv).
 

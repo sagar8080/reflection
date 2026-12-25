@@ -27,20 +27,23 @@ def verify(path, expected):
             raise ValueError(f"Unexpected SHA-256 for {path}")
 
 
+def ensure_file(path, url, expected, fetch):
+    if path.exists():
+        verify(path, expected)
+    elif fetch:
+        path.parent.mkdir(parents=True, exist_ok=True)
+        with tempfile.NamedTemporaryFile(dir=path.parent) as tmp:
+            subprocess.run(["curl", "-fsSL", "--retry", "2", url], stdout=tmp, check=True)
+            verify(Path(tmp.name), expected)
+            path.hardlink_to(tmp.name)
+    else:
+        raise FileNotFoundError(f"Missing {path}. Run python3 research/droid/data.py --fetch"
+                                " or use alerts.py --fetch for the change experiment.")
+
+
 def prepare(fetch=False):
     for name, (remote, expected) in FILES.items():
-        path = DATA / name
-        if path.exists():
-            verify(path, expected)
-        elif fetch:
-            DATA.mkdir(parents=True, exist_ok=True)
-            with tempfile.NamedTemporaryFile(dir=DATA) as tmp:
-                subprocess.run(["curl", "-fsSL", "--retry", "2", f"{URL}/{remote}"],
-                               stdout=tmp, check=True)
-                verify(Path(tmp.name), expected)
-                path.hardlink_to(tmp.name)
-        else:
-            raise FileNotFoundError(f"Missing {path}. Run python3 research/droid/data.py --fetch")
+        ensure_file(DATA / name, f"{URL}/{remote}", expected, fetch)
 
 
 if __name__ == "__main__":
