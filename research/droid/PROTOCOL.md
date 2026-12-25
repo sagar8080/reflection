@@ -1,0 +1,16 @@
+# Wrist video and robot state · Evaluation plan
+
+This exploratory benchmark uses [LeRobot's DROID 100](https://huggingface.co/datasets/lerobot/droid_100) at revision `87301a2d2e99340e2010c9ef0f1d8e780b08aaf9`. We checked the schema, episode lengths, timestamps and examples from early episodes before fixing these comparisons. No scores on episodes 80–99 were used to choose them.
+
+**Question.** Can a small model reconstruct the current gripper signal from wrist pixels, and can it improve on simply holding its estimate for the next 200 ms or one second? How much does a recorded control channel help when the current sensor reading is available?
+
+- Score the seventh coordinate of `observation.state` in the pinned export, interpreted as a normalized gripper signal. The metadata calls it `motor_6`. Do not infer contact, force, successful pickup or physical width. Treat `action[6]` (zero-based) as a logged feature with no assumed direction or causal effect.
+- Use 15 Hz data. Fit only on episodes 0–79 and score only 80–99. This is our split of the public training data. It does not guarantee distinct rooms, people or tasks. Check that each row and frame maps to its own episode and time. Never bridge boundaries.
+- At each eligible frame t, provide observations from t and t−3. Predict t+3 and t+15 separately. Include every valid sliding window, so longer episodes have more windows. An episode too short for a particular horizon contributes zero windows there. No input may use later observations, future actions, the eventual task outcome or file-wide normalization statistics.
+- For perception, compare a constant training median with an estimate of the current state from two 32 × 18 grayscale frames scaled to [0, 1]. For forecasting, compare holding that estimate with a direct future prediction from the same two frames. Use the same eligible rows for comparisons within each horizon.
+- Separately compare holding the current telemetry reading, extrapolating its last three-frame change at constant speed, fitting the future from those two state readings, and adding the previous row's seventh control value. Keep these results separate from camera-only performance.
+- For all fitted models use linear ridge regression with an unpenalized intercept, unit penalty on the sum-of-squares scale, no hyperparameter search and predictions clipped to [0, 1].
+- Primary measure is mean absolute error in percentage points of the normalized signal. First average within each episode, then weight episodes equally. Report each horizon separately, counts of episodes improved, and failures. Repeat on the subset where absolute state change reaches 0.1. This retrospective subset uses labels only for scoring. It cannot be selected at prediction time.
+- Record a row for every test prediction with source episode, frame, target frame and timestamps for SQL inspection. Keep source files and per-frame results local. Publish aggregate results, including losses. Once inspected, these episodes are development evidence. A new model tuned on these results needs fresh evaluation data.
+
+A positive result would show predictive association at the recorded timestamps. Controlled interventions, independent sensor calibration and physical deployment are outside this experiment.
