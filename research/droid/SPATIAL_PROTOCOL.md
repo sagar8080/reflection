@@ -1,0 +1,13 @@
+# Tracking pink fabric relative to a bin
+
+This is a retrospective case study. We looked at six new [DROID recordings](https://huggingface.co/datasets/IPEC-COMMUNITY/droid_lerobot) from chunks 025–030 of the same pinned export as [the alert experiment](ALERT_PROTOCOL.md). No new 15-frame XYZ matches appeared in that overlap check. We chose 27000 for its length, repeated movements, changing bin position and occlusions. Publish only code, observations from manual review, scores and checksums. Use both exterior views, zero-based frame numbers and all 1,280 samples at 15 Hz.
+
+Before running the detector, we reviewed stills and the gripper log. The [labels](cloth-labels.csv) estimate the center of the visible pink patch by eye every 30 frames in each view. Blanks mean too ambiguous for a point label. Small, partially obscured patches are particularly uncertain. The same reviewer chose the rules and the points. This is a debugging reference, with no independent annotator or held-out performance claim.
+
+## Spatial and temporal rules
+
+- Look for a dense patch of pink in the working area. For 8-bit RGB, require R ≥ 65, R−G ≥ 24, B−G ≥ 9 and −20 ≤ R−B ≤ 72. Search columns [60,206) in view 1 and [105,279) in view 2. Center on the densest 3 × 3 group of 6-pixel tiles, then take the coordinate medians of matching pixels within 30 pixels. Require 36 pixels. No carry-forward across occlusion.
+- Compare against the center in the first labeled frame, held fixed. Count a point within 15 pixels of the visual reference as a hit. Missing detections on labeled frames count as failures. Report coverage separately. Do not infer absence from a blank label.
+- Hand-outline the projected bin opening for each view at rest. Leave movement intervals [280,315) and [460,510) unclassified. A center inside the outline means projected overlap only. Compute five-frame displacement when all six positions exist. Distances stay in pixels within one view.
+- For each complete run of gripper readings ≥ 0.5, compare ten frames immediately before the rise and ten starting at the fall. Require six votes for either inside or outside at each endpoint. Each view votes out, in, unchanged or unknown. Require both views to agree for a joint decision. Keep gaps and disagreements. Include the 3D path of the robot from its own log separately.
+- In the visual review we saw the pink fabric move away from the bin during frames 47–85 and back during 897–999. Check both directions and publish every other candidate or abstention across all 13 intervals. A positive result is a time association. It does not prove contact, causation, identity through gaps or metric 3D position of cloth.
