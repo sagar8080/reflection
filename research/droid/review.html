@@ -1,0 +1,106 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Reflection · Forecast review</title>
+<style>
+:root {color-scheme:dark; font:16px system-ui; background:#101619; color:#ecf3fa; --line:#344046; --mint:#8ceccb; --amber:#f6c181}
+body {max-width:1020px; padding:30px 5vw; margin:auto}
+header,nav,section,footer {display:flex; gap:14px; align-items:center; flex-wrap:wrap}
+header {justify-content:space-between; color:var(--mint); font-weight:600}
+h1 {font-size:clamp(22px,3vw,32px); letter-spacing:-.03em; margin:24px 0 6px}
+p,small,label {color:#afc0cb; margin:0; line-height:1.6}
+button,select {font:inherit; border-radius:6px; border:1px solid var(--line); background:#1e2a31; padding:7px 10px; cursor:pointer}
+button:hover,select:hover {background:#35464d}
+nav {border-block:1px solid var(--line); margin:22px 0; padding:14px 0}
+nav button {margin-left:auto}
+figure {margin:0; flex:1; min-width:220px}
+video {width:100%; background:black; display:block; aspect-ratio:16/9; border-radius:8px}
+figcaption {padding:8px 0; color:#bccbd4; font-variant-numeric:tabular-nums}
+strong {color:#fff; font-size:19px}
+footer {justify-content:space-around; padding:12px; background:#1b2429; margin:10px 0 0; border-radius:8px 8px 0 0}
+output {font-variant-numeric:tabular-nums; font-weight:bold}
+#forecast {color:var(--mint)}
+#hold {color:var(--amber)}
+canvas {width:100%; height:160px; display:block; background:#161f24; cursor:crosshair}
+input {width:100%; margin:6px 0; accent-color:var(--mint)}
+#comparison {margin:12px 0; color:#eaf5fe}
+</style>
+<header>Reflection / Forecast review <small>DROID 100 · 20 held-out episodes</small></header>
+<h1>What did the camera miss?</h1>
+<p>Compare the forecast with the recorded gripper signal on a 0–100 scale. The baseline keeps the camera’s current estimate unchanged.</p>
+<nav>
+<label>Episode <select id="episode"></select></label>
+<label>Look ahead <select id="ahead"><option value="15">1 second</option><option value="3">200 ms</option></select></label>
+<button id="worst">Largest loss to baseline</button>
+</nav>
+<section>
+<figure><video muted playsinline preload="metadata" id="before"></video><figcaption id="cutoff"></figcaption></figure>
+<figure><video muted playsinline preload="metadata" id="after"></video><figcaption id="target"></figcaption></figure>
+</section>
+<p id="codec" hidden>Open this local file in an AV1-capable browser alongside the downloaded wrist.mp4. The chart works without video.</p>
+<footer>
+<output id="forecast"></output>
+<output id="hold"></output>
+<output id="truth"></output>
+</footer>
+<canvas aria-label="Forecast, baseline and actual signal at each target" id="chart"></canvas>
+<input id="frame" type="range" min="0" step="1" aria-label="Forecast cutoff in episode">
+<p id="comparison"></p><small id="summary"></small>
+<p><small>Scrub across prediction times or use the arrow keys. Each estimate uses only two camera frames, 200 ms apart. Video seeks to the corresponding source frames. No inference about grasp success.</small></p>
+<script>
+const data = /* INSERT_SCORES */;
+const $ = id => document.getElementById(id);
+const {episode, ahead, frame, chart} = Object.fromEntries(['episode','ahead','frame','chart'].map(id=>[id,$(id)]));
+const streams = [$('before'), $('after')];
+for (const v of streams) {
+  v.onerror = () => $('codec').hidden=false;
+  v.onloadedmetadata = () => draw();
+  v.src='../../local-data/droid/wrist.mp4';
+}
+for (const id of Object.keys(data)) episode.add(new Option(id,id));
+let rows;
+const loss = r => Math.abs(r[2]-r[4]) - Math.abs(r[3]-r[4]);
+function largest() {
+  frame.value = rows.reduce((best,r,i) => loss(r)>loss(rows[best]) ? i : best,0);
+  draw();
+}
+function load() {
+  rows = data[episode.value][ahead.value];
+  frame.max = rows.length-1;
+  const mae = j => (rows.reduce((sum,r) => sum+Math.abs(r[j]-r[4]),0)/rows.length).toFixed(2);
+  $('summary').textContent = 'Episode mean absolute error over '+rows.length+' cutoffs · Forecast '+mae(2)+' points · Baseline '+mae(3)+' points';
+  largest();
+}
+function draw() {
+  const [n,global,p,b,y] = rows[frame.value], h = +ahead.value;
+  streams.forEach((v,i) => {
+    const t = (global+i*h)/15;
+    if (v.readyState >= 1) v.currentTime = t + 1/30;
+    $(i ? 'target':'cutoff').textContent = (i ? 'Outcome':'Cutoff')+' · frame '+(n+i*h)+' · video '+t.toFixed(3)+' s';
+  });
+  $('forecast').textContent='Forecast '+p.toFixed(2);
+  $('hold').textContent='Baseline '+b.toFixed(2);
+  $('truth').textContent='Recorded '+y.toFixed(2);
+  const d = loss(rows[frame.value]);
+  $('comparison').textContent = 'Forecast error '+Math.abs(p-y).toFixed(2)+' points · '+Math.abs(d).toFixed(2)+' points '+(d>0?'worse than':d<0?'better than':'different from')+' baseline';
+  const w = chart.clientWidth, ht = chart.clientHeight, ctx = chart.getContext('2d');
+  chart.width = w*devicePixelRatio; chart.height = ht*devicePixelRatio; ctx.scale(devicePixelRatio,devicePixelRatio);
+  const x = i => 7+(w-14)*i/(rows.length-1), yPos = v => 10+(ht-20)*(1-v/100);
+  ctx.fillStyle='#31424b';
+  for (const k of [0,25,50,75,100]) ctx.fillRect(0,yPos(k),w,1);
+  for (const [j,color] of [[3,'#f6c181'],[2,'#8ceccb'],[4,'white']]) {
+    ctx.beginPath(); ctx.strokeStyle=color; ctx.lineWidth=1.8;
+    rows.forEach((r,i)=>ctx.lineTo(x(i),yPos(r[j]))); ctx.stroke();
+    ctx.fillStyle=color; ctx.beginPath(); ctx.arc(x(+frame.value),yPos(rows[frame.value][j]),4,0,2*Math.PI); ctx.fill();
+  }
+  ctx.fillStyle='#ffffffaa'; ctx.fillRect(x(+frame.value),0,1,ht);
+}
+episode.onchange=ahead.onchange=load;
+frame.oninput=window.onresize=draw;
+$('worst').onclick=largest;
+chart.onclick=e=>{frame.value=Math.round((e.offsetX-7)/(chart.clientWidth-14)*frame.max);draw()};
+episode.value='87';
+load();
+</script>
+</html>

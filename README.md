@@ -2,7 +2,22 @@
 
 **Observe a process, query what happened, fork a moment in time and test a change.**
 
-Reflection is an open-source simulation engine in development. Two experiments are runnable today. **Studio** turns a local video into tables you can query. The **Blood kernel** forks a packing queue and compares two possible futures. Inferring simulation rules directly from footage is still a research goal.
+Reflection is an open-source simulation engine in development. **Studio** turns a local video into tables you can query. The **robot experiment** tests what a camera can predict. The **Blood kernel** forks a packing queue and compares two possible futures. Inferring simulation rules directly from footage is still a research goal.
+
+## Can a wrist camera predict what a robot will do next?
+
+We used 80 real robot demonstrations to teach a small model to read a signal associated with the gripper from video. We set aside 20 more demonstrations for testing. At each step the model saw two frames and we hid the rest. Then we checked its prediction against the robot's log.
+
+**What if we just assume nothing changes?** We compared that guess with a forecast from the same two frames. The numbers below are average errors on a 0–100 scale, with each demonstration weighted equally. Lower is better.
+
+| How far ahead? | Keep the current estimate | Predict a new value | Demonstrations where prediction won |
+| --- | ---: | ---: | ---: |
+| 0.2 seconds | 10.79 | **10.58** | 12 of 20 |
+| 1 second | **18.88** | 21.61 | 5 of 20 |
+
+The forecast barely helped at 0.2 seconds. At one second it usually made things worse. In one example the camera estimated 7, predicted 86 and the log showed 0. The next challenge is detecting when a change is about to happen.
+
+The log calls this signal `motor_6`. It cannot tell us whether the robot picked something up. [See the math, replay the misses and reproduce the experiment](docs/world-models.md) or [inspect the scores](research/droid/results.csv).
 
 ## When did the picture and sound change together?
 

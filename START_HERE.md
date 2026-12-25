@@ -2,6 +2,10 @@
 
 ## Current state
 
+**Milestone 3 · Forecasting from real recordings.** The [DROID experiment](docs/world-models.md) runs separately from Studio and the kernel. We fixed the [evaluation plan](research/droid/PROTOCOL.md) before scoring. The camera forecast beat holding the current estimate in only 5 of 20 held-out demonstrations at one second. The robot logs and video stay local. Run `python3 -m unittest discover -s research/droid -v` with the Studio dependencies for five checks that need no downloads. Follow the research notes to verify the source files, reproduce the scores and generate the local review page.
+
+Episodes 80–99 have now been examined. Reserve new recordings for the next test of whether a model can anticipate changes without raising false alarms during pauses. A forecast alone cannot validate the effect of changing a command.
+
 **Milestone 2 · Local recording queries.** [Reflection Studio](docs/studio.md) uses a Tauri window, Python, PyAV and DuckDB. Open a video or try the generated clip, run SQL and select a timestamp to seek. Ten Studio tests passed on macOS arm64. The app is a development build tied to the checkout and local Python environment. Run `python3 -m unittest discover -s studio -v` separately with the Studio dependencies installed. The [test audit](docs/studio.md#testing-the-tests) covers faults the original suite missed and the 200 ms matching fix.
 
 Studio and the simulation kernel remain independent. There is no automatic conversion from video to simulation rules. Live capture, object tracking and persistent world versions remain open.
