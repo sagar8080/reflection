@@ -2,7 +2,17 @@
 
 **Observe a process, query what happened, fork a moment in time and test a change.**
 
-Reflection is an open-source simulation engine in development. **Studio** turns a local video into tables you can query. The **robot experiment** tests what a camera can predict. The **Blood kernel** forks a packing queue and compares two possible futures. Inferring simulation rules directly from footage is still a research goal.
+Reflection is an open-source simulation engine in development. **Studio** turns a local video into tables you can query. The **robot experiments** explore what cameras can measure and predict. The **Blood kernel** forks a packing queue and compares two possible futures. Inferring simulation rules directly from footage is still a research goal.
+
+## Where did the pink fabric go?
+
+We followed a patch of pink fabric in two camera views of an 85-second robot recording. We drew the bin opening in each view and compared the fabric's position with the robot's gripper readings.
+
+At **3 seconds**, both views showed the patch moving out of the bin outline. Around **60 seconds**, other items hid the fabric. Comparing just the moments before and after the gripper moved left the return unresolved.
+
+Looking through the whole sequence revealed more. Both cameras placed the patch outside the outlines for six frames, then inside for 43 frames after a gap. We can query those sightings and replay the gap. We still can't tell from color alone whether the robot held the same piece of fabric throughout.
+
+The two views gave a joint before-and-after answer for only **3 of 13** gripper intervals. [Explore the synchronized viewer, SQL and limitations](docs/spatial.md#reproduce-and-inspect).
 
 ## Can a camera warn us before a robot gripper moves?
 

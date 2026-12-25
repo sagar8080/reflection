@@ -2,6 +2,10 @@
 
 ## Current state
 
+**Milestone 5 · Spatial evidence over time.** The [two-camera case study](docs/spatial.md) follows a pink region relative to manually outlined bin openings in DROID 27000. Ten of 13 before-and-after comparisons were unresolved. A separate query exposes 20 periods of agreement during high gripper readings. Use the [reproduction steps](docs/spatial.md#reproduce-and-inspect) to build the local viewer. Image-plane overlap and a gripper reading do not establish contact. Treat the six inspected episodes 25000 through 30000 in steps of 1000 as development material.
+
+On macOS arm64, the two demos below agreed. With the external executable configured, 13 replay tests, 10 Studio tests, 18 DROID tests and 4 Blood tests passed with no skips. Run the Python suites separately using `python3 -m unittest discover -s tests -v`, then replace `tests` with `studio` and `research/droid`. In `kernel/` run `blood check` and `BLOOD_NO_VERDICT_CACHE=1 blood test`. No Studio or kernel behavior changed.
+
 **Milestone 4 · Change warnings.** The [one-second warning experiment](docs/change-warnings.md) tested 23 additional DROID recordings after excluding an exact training duplicate. With a quiet start, 36 of 191 warnings were followed by a change. Keep forecasts separate from observed events. The research viewer is generated locally and runs separately from Studio. All evaluated recordings now count as development data. Reserve fresh recordings for any new evaluation.
 
 On macOS arm64, both demos agreed. With the Blood executable configured as below, 13 replay tests, 10 Studio tests, 11 DROID tests and 4 Blood tests passed with no skips. Run `python3 -m unittest discover -s research/droid -v` offline with the Studio dependencies. The [research notes](docs/change-warnings.md#reproduce-locally) give versions and commands to reproduce the scores. The original forecasting CSV still matches.

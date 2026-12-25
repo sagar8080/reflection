@@ -1,0 +1,14 @@
+episode,start_frame,end_exclusive,evidence_start,evidence_end,before1,after1,view1,before2,after2,view2,decision
+27000,47,86,37,96,inside,outside,out,inside,outside,out,out
+27000,123,149,113,159,outside,outside,unchanged,outside,outside,unchanged,unchanged
+27000,172,248,162,258,unknown,unknown,unknown,outside,outside,unchanged,unknown
+27000,296,348,286,358,unknown,unknown,unknown,unknown,unknown,unknown,unknown
+27000,378,404,368,414,unknown,unknown,unknown,unknown,unknown,unknown,unknown
+27000,461,510,451,520,unknown,unknown,unknown,unknown,unknown,unknown,unknown
+27000,547,582,537,592,unknown,unknown,unknown,unknown,unknown,unknown,unknown
+27000,615,681,605,691,unknown,unknown,unknown,unknown,outside,unknown,unknown
+27000,734,754,724,764,unknown,unknown,unknown,outside,outside,unchanged,unknown
+27000,785,846,775,856,unknown,unknown,unknown,outside,outside,unchanged,unknown
+27000,897,1000,887,1010,unknown,inside,unknown,unknown,inside,unknown,unknown
+27000,1083,1133,1073,1143,inside,inside,unchanged,inside,inside,unchanged,unchanged
+27000,1193,1241,1183,1251,inside,inside,unchanged,unknown,inside,unknown,unknown

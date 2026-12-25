@@ -37,8 +37,8 @@ def ensure_file(path, url, expected, fetch):
             verify(Path(tmp.name), expected)
             path.hardlink_to(tmp.name)
     else:
-        raise FileNotFoundError(f"Missing {path}. Run python3 research/droid/data.py --fetch"
-                                " or use alerts.py --fetch for the change experiment.")
+        raise FileNotFoundError(f"Missing {path}. Use --fetch with data.py (DROID 100),"
+                                " alerts.py (warnings) or spatial.py (two exterior views).")
 
 
 def prepare(fetch=False):

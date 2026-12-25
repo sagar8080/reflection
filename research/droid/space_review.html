@@ -1,0 +1,133 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Reflection · Two views of a transfer</title>
+<style>
+:root{color-scheme:dark;--panel:#162328;--dim:#aec0c5;--edge:#304449;--mint:#77ebcd;--rose:#ff95b6;--gold:#ffd496;font:15px system-ui;color:#f2f7f7;background:#0d171b}
+body{margin:auto;max-width:1140px;padding:26px 4vw 48px;font-variant-numeric:tabular-nums}
+header,nav,.row,figcaption{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:10px}
+header,b{color:var(--mint)}header{font-weight:650}
+h1{font-size:clamp(23px,3vw,34px);letter-spacing:-.04em;margin:20px 0 6px}
+p,small,figcaption,label{color:var(--dim);line-height:1.5}p{margin:5px 0 12px}
+button,select{font:inherit;color:inherit;background:#1c2d32;border:1px solid var(--edge);border-radius:7px;padding:7px 12px;cursor:pointer}
+button:hover,select:hover{border-color:var(--mint)}
+#play{background:var(--mint);color:#0b2c26;font-weight:650;min-width:86px}
+nav{justify-content:flex-start;margin:14px 0}nav output{margin-left:auto}
+figure{margin:0}.pair{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+.shot{position:relative;overflow:hidden;border-radius:9px;background:black;aspect-ratio:16/9}
+img,.shot svg{position:absolute;width:100%;height:100%;inset:0}
+figcaption{padding:6px 0}figcaption strong{color:white}
+section,article{border:1px solid var(--edge);border-radius:10px;padding:14px 16px;background:var(--panel);margin-top:10px}
+input{accent-color:var(--mint)}#seek{width:100%;margin:2px 0 0}
+#strip{width:100%;height:60px;cursor:crosshair;display:block;margin-top:6px}
+#path{width:100%;height:116px;display:block}
+#visits{display:flex;gap:6px;flex-wrap:wrap}#visits button{font-size:13px}
+.pink{color:var(--rose)}.gold{color:var(--gold)}#decision{color:var(--gold)}
+@media(max-width:700px){.pair{grid-template-columns:1fr}nav output{margin:0}body{padding:16px}}
+</style>
+<header>Reflection / Spatial review <small>DROID 27000 · 15 frames/s · 85.3 seconds</small></header>
+<h1>Where did the pink fabric go?</h1>
+<p>The <span class="pink">pink ring</span> marks a color match. The <b>mint outline</b> marks the bin opening by hand. Overlap in the image alone cannot establish contact.</p>
+<div class="pair">
+<figure><div class="shot"><img id="img1" alt="First exterior view"><svg id="overlay1" viewBox="0 0 320 180"></svg></div><figcaption><strong>Camera 1</strong><span id="label1"></span></figcaption></figure>
+<figure><div class="shot"><img id="img2" alt="Second exterior view"><svg id="overlay2" viewBox="0 0 320 180"></svg></div><figcaption><strong>Camera 2</strong><span id="label2"></span></figcaption></figure>
+</div>
+<nav>
+<button id="play">Play</button><button id="back" aria-label="Previous frame">−1</button><button id="next" aria-label="Next frame">+1</button>
+<select id="speed" aria-label="Playback speed"><option value=".25">¼ speed</option><option value=".5" selected>½ speed</option><option value="1">1× speed</option></select>
+<label><input id="marks" type="checkbox" checked> Show overlays</label>
+<output id="time"></output></nav>
+<section>
+<div class="row"><strong>Gripper signal</strong><small>Both views agree &nbsp; <b>■ Inside</b> &nbsp; <span class="gold">■ Outside</span> &nbsp; · &nbsp; Gaps are unresolved</small></div>
+<svg id="strip" viewBox="0 0 1280 60" preserveAspectRatio="none" aria-label="Gripper readings and image agreement"></svg>
+<input id="seek" aria-label="Source frame" type="range" min="0" max="1279" step="1" value="75">
+</section>
+<div class="pair">
+<article>
+<div class="row"><strong>Gripper interval</strong><select id="event" aria-label="Jump to a gripper interval"></select></div>
+<p id="decision"></p><p id="votes"></p>
+<small>Periods of agreement within the interval. Select a frame range to inspect it.</small>
+<div id="visits"></div>
+</article>
+<article>
+<div class="row"><strong>Robot path · XY</strong><small>Last 3 seconds · logged coordinates</small></div>
+<svg id="path" viewBox="0 0 360 125" aria-label="Robot position in its own coordinate system"></svg>
+<div id="pose"></div></article>
+</div>
+<p><small>Interval decisions use the ten frames before and after each high signal. The colored spans show individual observations during it. The robot path comes from telemetry. Each camera trace covers up to one second and stops at gaps.</small></p>
+<script>
+const {rows,images,rims,events,visits} = /* EVIDENCE */;
+const $ = id => document.getElementById(id);
+const seek=$('seek'), menu=$('event');
+let timer, active;
+const names={unknown:'Unresolved',unchanged:'Same side',out:'Moved out',in:'Moved in',disagree:'Views disagree'};
+const span=(a,b)=>a+'–'+(b-1);
+menu.add(new Option('Between intervals',''));
+events.forEach((e,i)=>menu.add(new Option((i+1)+' · '+span(e.start_frame,e.end_exclusive),i)));
+const color = {inside:'#77ebcd',outside:'#ffd496'};
+const strip=rows.map((r,i)=>r.relation1===r.relation2 && color[r.relation1] ?
+ '<rect x="'+i+'" y="49" width="1.3" height="9" fill="'+color[r.relation1]+'"/>' : '').join('');
+$('strip').innerHTML='<path d="M0 24H1280" stroke="#597177" stroke-dasharray="4 5"/><polyline fill="none" stroke="#bccacf" stroke-width="1.4" points="'+rows.map((r,i)=>[i,44-r.gripper*40].join(',')).join(' ')+'"/>'+strip+'<path id="cursor" d="M0 0V60" stroke="white" stroke-width="3"/>';
+function overlay(n,v){
+ const r=rows[n], u='u'+v, w='v'+v, p=rims.find(a=>a[0]<=n && n<a[1]);
+ $('img'+v).src='data:image/jpeg;base64,'+images[v][n];
+ const delta=r['displacement'+v+'_px'];
+ $('label'+v).textContent=(r[u]===null?'No match':!p?'Bin moving':r['relation'+v])+
+    (delta===null?'':' · '+delta.toFixed(1)+' px in ⅓ s');
+ let s=p?'<polygon points="'+p[v+1].join(' ')+'" fill="#77ebcd0c" stroke="#77ebcd" stroke-width="1.1" stroke-dasharray="4 2"/>':'';
+ if(r[u]!==null){
+   let points=[];
+   for(let j=n;j>=Math.max(0,n-15) && rows[j][u]!==null;j--)points.push([rows[j][u],rows[j][w]]);
+   s+='<polyline points="'+points.join(' ')+'" fill="none" stroke="#ff95b6" stroke-width="1.6"/><circle cx="'+r[u]+'" cy="'+r[w]+'" r="6" fill="none" stroke="white" stroke-width="2.6"/><circle cx="'+r[u]+'" cy="'+r[w]+'" r="6" fill="none" stroke="#ed387a" stroke-width="1.6"/>';
+ }
+ $('overlay'+v).innerHTML=$('marks').checked?s:'';
+}
+function interval(i){
+ if(active===i)return;
+ active=i;
+ menu.value=i<0?'':String(i);
+ $('visits').replaceChildren();
+ const e=events[i];
+ $('decision').textContent=e?'Before and after · '+names[e.decision]:'Between high readings';
+ $('votes').textContent=e?'Camera 1  '+e.before1+' → '+e.after1+'   /   Camera 2  '+e.before2+' → '+e.after2:'Select an interval to see its evidence.';
+ if(!e)return;
+ for(const a of visits.filter(a=>a.start_frame>=e.start_frame && a.end_exclusive<=e.end_exclusive)){
+   const button=document.createElement('button');
+   button.textContent=a.side+' '+span(a.start_frame,a.end_exclusive);
+   button.style.color=color[a.side];
+   button.onclick=()=>jump(a.start_frame);
+   $('visits').append(button);
+ }
+ if(!$('visits').childElementCount)$('visits').textContent='No shared sightings';
+}
+function draw(){
+ const n=+seek.value,r=rows[n];
+ $('time').textContent='Frame '+n+' · '+r.seconds.toFixed(2)+' s · Signal '+r.gripper.toFixed(2);
+ for(const v of [1,2])overlay(n,v);
+ $('cursor').setAttribute('transform','translate('+n+' 0)');
+ interval(events.findIndex(e=>e.start_frame<=n && n<e.end_exclusive));
+ const xy=a=>[20+(a.y+.25)*420,119-(a.x-.45)*420];
+ const points=rows.slice(Math.max(0,n-45),n+1).map(xy);
+ $('path').innerHTML='<path stroke="#445960" d="M15 5V120H350 M125 5V120" fill="none"/><polyline points="'+points.join(' ')+'" fill="none" stroke="#77ebcd" stroke-width="2"/><circle cx="'+xy(r)[0]+'" cy="'+xy(r)[1]+'" r="4" fill="#ffd496"/><text fill="#aec0c5" x="19" y="14">X ↑</text><text fill="#aec0c5" x="315" y="113">Y →</text>';
+ $('pose').textContent=['x','y','z'].map(k=>k.toUpperCase()+' '+r[k].toFixed(3)).join('   /   ');
+}
+function stop(){clearInterval(timer);timer=null;$('play').textContent='Play'}
+function jump(n){stop();seek.value=n;draw()}
+function play(){
+ if(timer)return stop();
+ if(+seek.value===rows.length-1)jump(0);
+ $('play').textContent='Pause';
+ timer=setInterval(()=>{seek.stepUp();draw();if(+seek.value===rows.length-1)stop()},1000/(15*+$('speed').value));
+}
+$('play').onclick=play;
+$('speed').onchange=()=>{if(timer){stop();play()}};
+$('next').onclick=()=>jump(+seek.value+1);
+$('back').onclick=()=>jump(+seek.value-1);
+menu.onchange=()=>{if(menu.value!=='')jump(events[+menu.value].start_frame);else menu.value=active<0?'':String(active)};
+$('marks').onchange=draw;
+seek.oninput=()=>jump(+seek.value);
+$('strip').onclick=e=>{const b=$('strip').getBoundingClientRect();jump(Math.floor(1280*(e.clientX-b.left)/b.width))};
+draw();
+</script>
+</html>
