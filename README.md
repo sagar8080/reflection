@@ -2,7 +2,39 @@
 
 **Observe a process, query what happened, fork a moment in time and test a change.**
 
-Reflection is an open-source simulation engine in development. It lets you replay a sequence of events, make a copy at a chosen moment, and compare what happens next when you change one rule.
+Reflection is an open-source simulation engine in development. Two experiments are runnable today. **Studio** turns a local video into tables you can query. The **Blood kernel** forks a packing queue and compares two possible futures. Inferring simulation rules directly from footage is still a research goal.
+
+## When did the picture and sound change together?
+
+Open a recording in [Reflection Studio](docs/studio.md) on macOS. Drop a local MP4, MOV or M4V onto the window, or choose **Try a sample**. Select a result to jump to that moment in the video. You can edit the SQL and run it with **⌘ Enter**.
+
+The 12-second sample contains two scene changes and two short sounds. Studio measures the picture and sound independently.
+
+| Time | What you see | What you hear |
+| --- | --- | --- |
+| 4 s | Day turns to sunset | A burst of sound |
+| 8 s | Sunset turns to night | Quiet |
+| 9 s | The night scene continues | Another burst |
+
+Choose **Coincidences** to find the one pair within 0.2 seconds of each other. The result takes you to **frame 81 at second 4**. The second sound happens a full second after the picture changes, so it stays out of the result.
+
+```sql
+SELECT t_s, kind, value, unit
+FROM events
+ORDER BY t_s, kind
+```
+
+Studio measures changes in pixel brightness and audio levels. A spike could come from a camera cut, a passing object or a lighting change. Check the footage to see which explanation fits. Processing stays on your Mac. Opening another video replaces the temporary index.
+
+### Launch Studio from source
+
+On Apple Silicon with Rust, Xcode Command Line Tools and Python 3.13 installed, run these commands from the project root. See [setup and verification](docs/studio.md) for the existing `pulse-venv` environment and the macOS app bundle.
+
+```sh
+python3.13 -m venv .venv
+.venv/bin/python3 -m pip install -r studio/requirements.txt
+cargo run --locked --manifest-path studio/Cargo.toml --features custom-protocol
+```
 
 ## What happens if we open a second packing station?
 

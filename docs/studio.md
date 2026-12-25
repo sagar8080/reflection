@@ -1,0 +1,76 @@
+# Reflection Studio · Query a recording
+
+Studio turns a single local movie into a temporary DuckDB database. The native file picker and drag target accept MP4, MOV and M4V. Start with a short H.264/AAC recording. Playback depends on macOS WebKit's codec support. A file may decode in PyAV even when the player cannot display it.
+
+## Build and run on Apple Silicon
+
+The [README](../README.md) has a fresh environment setup. The following commands reuse the existing sibling Python environment and put the observation dependencies in the ignored project directory. Run the install once. On the development Mac, NumPy was already available through `pulse-venv`, and the PyAV and DuckDB wheels were installed locally.
+
+```sh
+source ../pulse-venv/bin/activate
+python3 -m pip install --target .local/python --only-binary=:all: -r studio/requirements.txt
+export PYTHONPATH="$PWD/.local/python"
+export REFLECTION_PYTHON="$PWD/../pulse-venv/bin/python3"
+python3 -m unittest discover -s studio -v
+cd studio
+export CARGO_TARGET_DIR="$PWD/target"
+cargo tauri build --debug --bundles app --ci -- --locked
+open "target/debug/bundle/macos/Reflection Studio.app"
+```
+
+Bundling uses the Tauri CLI. The README's `cargo run` path needs only Cargo. The tested app embeds the frontend and looks up the Python workers in the checkout at build time. Keep the checkout in place. Finder launches default to `.venv/bin/python3` in the project, then `../pulse-venv/bin/python3`. A process launching the binary directly can override that with `REFLECTION_PYTHON`. Rebuild after moving the checkout. This is a local development build. Distribution, signing and a bundled interpreter remain open.
+
+## Use the evidence
+
+- **Open video** (⌘O) or drop one recording. The worker hashes the file and decodes the first video and optional first audio track. The app reads the source in place. Keep it unchanged during inspection.
+- **Events**, **Frames**, **Audio** and **Coincidences** load and run example queries. The **Tables** button lists columns. Edit the SQL and press ⌘ Enter. Include a numeric `t_s` column in seconds to make a row seekable. Click a row or focus it and press Enter. The timeline also supports scrubbing.
+- **Details** shows the source digest and dimensions. `SELECT * FROM source` returns this identity. Each index covers exactly one file. The shell owns a temporary directory for its index and generated sample, released on successful replacement or normal window close. A crash may leave temporary files.
+- Query workers open the database read-only, request a single SELECT statement, disable external file access and cap the display at 500 rows. A timer requests interruption after eight seconds. Use trusted local queries. Resource limits and the timer are best effort. Filter or aggregate long traces in SQL.
+
+For example, inspect the two seconds surrounding the sample's second cut.
+
+```sql
+SELECT t_s, frame_no, change_pct
+FROM frames
+WHERE t_s BETWEEN 7 AND 9
+ORDER BY t_s
+```
+
+To see the actual time difference between each visual change and a nearby sound, widen the matching window.
+
+```sql
+SELECT v.t_s, v.frame_no, a.t_s AS sound_s,
+       round(a.t_s - v.t_s, 3) AS delay_s
+FROM events v JOIN events a ON abs(v.t_s - a.t_s) <= 1
+WHERE v.kind = 'Visual change' AND a.kind = 'Loud audio'
+ORDER BY v.t_s, a.t_s
+```
+
+On the generated sample this returns delays of 0 and 1 second. A coincidence shows temporal proximity alone. It cannot establish that one event caused another.
+
+## Measurement model
+
+[The worker](../studio/observe.py) keeps a common clock for both tracks. Presentation time in seconds is the frame timestamp multiplied by its time base, minus the container start time (zero if missing). Missing frame timestamps cause an error. The one-based decoded frame number identifies the source frame. Dividing frame number by nominal FPS would misplace events in variable-rate movies.
+
+**Picture.** Keep the first visible frame and then the first frame at least 200 ms after each sample. Resize each to 96 × 54 grayscale pixels. With intensity \(I\) between 0 and 255 and \(N\) pixels, the percentage change is
+
+\[
+D_k = \frac{100}{255N}\sum_p |I_k(p)-I_{k-1}(p)|.
+\]
+
+The first sample has no previous frame and returns NULL. `frames` also reports mean brightness. The `events` view labels each sampled difference of at least 12% as a visual change. Its time marks the later sample. A brief change can fall between samples or be lost during resizing.
+
+**Sound.** Split decoded samples by presentation time into half-open 100 ms windows. Accumulate squared amplitudes across channels before averaging, so opposite phases cannot cancel each other. For normalized samples \(x_i\), compute \(r=\sqrt{\sum_i x_i^2/n}\) and \(p=\max_i |x_i|\). Convert each to digital full-scale decibels using \(20\log_{10}(\max(10^{-6},x))\). This sets a floor of −120 dBFS. These are recording levels. Measuring physical sound pressure would require calibration.
+
+The `audio` table retains occupied windows only. A missing window differs from recorded silence. A loud event marks the start of a run of windows at or above −20 dBFS RMS. The event value is the first qualifying window's RMS. The timeline shows scaled peaks and picture changes, reduced to at most 1,600 display bins. SQL retains all measurements rounded to two decimal places. The default thresholds are inspection aids and have no trained confidence score.
+
+## Evidence and limits
+
+Tested on macOS 27.2.1 arm64 with Python 3.13.5, PyAV 19.1.0, NumPy 2.4.4, DuckDB 2.0.1, Rust 1.99.1, Tauri 2.12.5 and Tauri CLI 2.11.2. The native shell handles file selection and playback access. The interface uses local HTML, CSS and JavaScript without a frontend build server. The Blood replay executable stays independent.
+
+- **7 Studio tests passed** with no failures or skips. [The suite](../studio/test_observe.py) generates temporary fixtures for known changes, timestamp gaps, opposite stereo channels, irregular video timing, silent footage, source identity, invalid input, SQL restrictions and result limits.
+- **12 replay tests and 4 Blood tests passed** with the external engine enabled. SQLite and DuckDB retained the original packing totals.
+- The native app loaded the generated sample and a separately selected MP4. The sample gave 60 visual samples, 120 audio windows and 4 events. The 200 ms coincidence query returned only second 4. Selecting that row displayed the sunset frame. The native player advanced from second 8. No private recordings were used.
+- `cargo fmt --check`, `cargo clippy --locked --features custom-protocol -- -D warnings` and `node --check ui/app.js` passed from `studio/`. The Tauri CLI emitted a Windows static runtime deprecation warning while bundling for macOS. It did not block the build.
+
+Indexing decodes the entire file before inspection and holds measurements in memory. Large recordings and codecs beyond the fixtures need testing. Independent devices may have different clock offsets and drift. How should those be estimated, and what uncertainty interval should accompany each match? How often do exposure shifts or gain changes trigger misleading results? Those questions need labeled recordings before the observations can support any learned physical or behavioral rules.

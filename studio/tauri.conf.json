@@ -1,0 +1,19 @@
+{
+  "productName": "Reflection Studio",
+  "identifier": "org.reflection.studio",
+  "build": { "frontendDist": "ui" },
+  "app": {
+    "withGlobalTauri": true,
+    "windows": [
+      { "title": "Reflection Studio", "width": 1240, "height": 810, "minWidth": 920, "minHeight": 650 }
+    ],
+    "security": {
+      "capabilities": [
+        { "identifier": "main", "windows": ["main"], "permissions": ["core:event:allow-listen"] }
+      ],
+      "assetProtocol": { "enable": true, "scope": [] },
+      "csp": "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; connect-src ipc: http://ipc.localhost; img-src 'self' data:; media-src asset: http://asset.localhost blob:; object-src 'none'; frame-src 'none'"
+    }
+  },
+  "bundle": { "active": true, "targets": ["app"], "icon": ["icons/icon.icns", "icons/icon.png"] }
+}

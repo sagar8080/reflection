@@ -11,3 +11,6 @@ local-data/
 /.local/
 /kernel/build/
 /reflection.zip
+
+/studio/target/
+/studio/gen/
