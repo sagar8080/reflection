@@ -2,6 +2,10 @@
 
 ## Current state
 
+**Milestone 9 · Learning motion from observations.** The [experiment and local viewer](docs/learning.md) fit a velocity window, damping and neighbor radius on stereo recordings 01–04. The frozen rule reduced 200 ms error from 7.27 to 6.37 mm on recordings 05–08. Changing only the velocity window gave 6.28 mm. Keep that simpler model as a future comparison alongside the frozen fit. All eight recordings were previously examined. Test on fresh sequences with better visibility during close approaches before inferring interaction effects.
+
+On macOS arm64 both demos agreed. With the native binaries built and `REFLECTION_ENGINE` set, 13 replay, 10 Studio, 18 DROID, 10 stereo, 7 world, 6 dynamics and 7 learning tests passed without skips. All 11 Blood tests passed in development, release and AddressSanitizer runs. The [reproduction steps](docs/learning.md#reproduce-and-check) include a real-data replay of 21,602 endpoints. The viewer logic ran in Node with simulated controls. Browser rendering remains unverified.
+
 **Milestone 8 · Motion and interaction.** The [dynamics experiment](docs/dynamics.md) builds on the existing world history. A separate native Blood executable advances whole groups together. On 9,195 scorable forecasts at 200 ms, adding walls and drag lowered mean error from 8.45 to 7.27 mm. The proposed pair response increased it to 7.36 mm. Keep walls and drag as the next comparison point. The experiments use previously examined data. Neither contact nor a physical response to an intervention was verified.
 
 Follow the [build and verification steps](docs/dynamics.md#reproduce-and-check) for the local viewer and executable. On macOS arm64 with Blood 0.0.23, the demos agreed. With all three binaries built and `REFLECTION_ENGINE` set, 13 replay, 10 Studio, 18 DROID, 10 stereo, 7 world, 6 dynamics and 10 Blood tests passed without skips. The 10 Blood tests passed in all three configurations. The new Python suite runs with `python3 -m unittest discover -s research/dynamics -v`. Browser interaction remains visually unverified.

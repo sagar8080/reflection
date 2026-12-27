@@ -1,0 +1,108 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Reflection · Learning motion</title>
+<style>
+:root{color-scheme:dark;font:15px system-ui;background:#0a161d;color:#eff9fd;--dim:#afc5ce;--edge:#304651;--mint:#88eed0;--gold:#ffcc88}
+body{max-width:1070px;margin:auto;padding:30px 4vw 54px;font-variant-numeric:tabular-nums}
+header,nav,.line{display:flex;gap:12px;align-items:center;flex-wrap:wrap;justify-content:space-between}
+header{color:var(--mint);font-weight:650}h1{font-size:clamp(25px,4vw,40px);letter-spacing:-.04em;margin:22px 0 6px}
+h2{font-size:18px;margin:0}p,small,label{line-height:1.55;color:var(--dim)}p{margin:7px 0 15px}
+section{background:#11222c;border-radius:14px;border:1px solid var(--edge);padding:20px;margin-top:16px}
+button,select{font:inherit;color:inherit;background:#1a303c;border:1px solid var(--edge);padding:7px;border-radius:6px;cursor:pointer}
+button:hover,select:hover{border-color:var(--mint)}button[aria-pressed=true]{outline:2px solid var(--gold);outline-offset:-2px;color:white}
+.scroll{overflow-x:auto}table{border-spacing:4px;text-align:center;width:100%;font-size:14px}th{color:var(--dim);font-weight:500}
+td button{width:100%;min-width:49px;padding:9px 4px}b{color:var(--mint)}#detail{color:var(--gold);margin:10px 0}
+#bars{margin:16px 0}.bar{display:grid;align-items:center;grid-template-columns:220px 1fr 82px;gap:10px;margin:11px 0}
+.bar i{display:block;border-radius:2px;height:12px;background:#74a7bd}.bar strong{text-align:right;font-size:14px}
+.bar.hand i{background:var(--gold)}.bar.final i{background:var(--mint)}.bar.final{color:var(--mint)}
+nav{justify-content:flex-start}footer{margin-top:22px;color:var(--dim);font-size:13px}
+@media(max-width:680px){body{padding:18px 10px}section{padding:12px}.bar{font-size:13px;grid-template-columns:138px 1fr 68px;gap:6px}}
+</style>
+<header>Reflection <span>09 &nbsp; / &nbsp; Motion from observations</span></header>
+<h1>How much history helps?</h1>
+<p>Predict a tracked point’s position from two cameras. Each error is the average distance from the later reference point. Smaller is better.</p>
+<section>
+<div class="line"><h2>01 &nbsp; Fit on recordings 01–04</h2><label>Show <select id="train"><option value="mean_mm">Equal recording average</option>
+<option value="seq_1_mm">Recording 01</option><option value="seq_2_mm">Recording 02</option>
+<option value="seq_3_mm">Recording 03</option><option value="seq_4_mm">Recording 04</option></select></label></div>
+<p>Each row uses a different number of recent steps to estimate speed and direction. Columns show the fraction of speed removed per tick. Select a cell to inspect the 200 ms forecast error.</p>
+<div class="scroll"><table id="grid" aria-label="Training error in millimetres"></table></div>
+<p id="detail" aria-live="polite"></p>
+<small id="chosen"></small>
+</section>
+<section>
+<h2>02 &nbsp; Compare on recordings 05–08</h2>
+<p>These recordings were excluded from fitting. Earlier experiments used them. The comparison stays fixed when you explore the training grid.</p>
+<nav>
+<label>Sample <select id="sample"><option value="all">All four pooled</option><option value="5">Recording 05</option><option value="6">Recording 06</option><option value="7">Recording 07</option><option value="8">Recording 08</option></select></label>
+<label>Look ahead <select id="tick"><option value="12">200 ms</option><option value="3">50 ms</option></select></label>
+<label>Positions <select id="condition"><option value="observed">As measured</option><option value="jitter">Added jitter up to ±0.5 mm per axis</option></select></label>
+</nav>
+<div id="bars"></div><p id="score" aria-live="polite"></p><small id="coverage"></small>
+</section>
+<section>
+<h2>03 &nbsp; When did neighbors matter?</h2>
+<p id="pair"></p>
+<small>All four comparison recordings at the selected horizon, using the original positions. The response slows approaching pairs. Its effect in a simulation cannot establish contact in the tank.</small>
+</section>
+<footer>3D-ZeF · 60 frames per second · Tracked head points · Local report</footer>
+<script>
+const data=__EVIDENCE__;
+const $=id=>document.getElementById(id);
+const rule=data.rule;
+const labels={walls:"Last step, walls only",hand:"Previous hand setting",raw_fit:"Last step, fitted slowing",history_only:"History, walls only",history_hand:"History, previous slowing",joint:"History, fitted slowing",final:"Full fitted rule"};
+const windows=[...new Set(data.grid.map(r=>r.window))];
+const divisors=[...new Set(data.grid.map(r=>r.divisor))];
+let selected=data.grid.find(r=>+r.window===rule.window && +r.divisor===rule.divisor);
+function grid(){
+  const field=$("train").value;
+  const values=data.grid.map(r=>+r[field]);
+  const lo=Math.min(...values),hi=Math.max(...values);
+  const table=$("grid");
+  table.replaceChildren();
+  const head=table.insertRow();
+  for(const name of ["Steps",...divisors.map(d=>+d?"1/"+d:"Off")]){
+    const th=document.createElement("th");th.textContent=name;head.append(th);
+  }
+  for(const w of windows){
+    const row=table.insertRow();
+    row.insertCell().textContent=w;
+    for(const r of data.grid.filter(r=>r.window===w)){
+      const btn=document.createElement("button");
+      btn.textContent=(+r[field]).toFixed(2);
+      const strength=(hi-r[field])/(hi-lo||1);
+      btn.style.backgroundColor="rgba(29,148,128,"+(.08+.61*strength**3)+")";
+      btn.setAttribute("aria-pressed",String(r===selected));
+      btn.setAttribute("aria-label",w+" steps, divisor "+r.divisor+", "+btn.textContent+" mm");
+      btn.onclick=()=>{selected=r;grid();table.querySelector('[aria-pressed="true"]').focus()};
+      row.insertCell().append(btn);
+    }
+  }
+  const d=+selected.divisor;
+  $("detail").textContent="Up to "+selected.window+" recent step(s) · "+(d?(100/d).toFixed(2)+"% slowing per tick":"no slowing")+" · "+(+selected[field]).toFixed(3)+" mm error";
+  const pair=data.interactions.find(r=>+r.radius_mm===rule.radius_mm);
+  $("chosen").textContent="The fit chose "+rule.window+" steps and 1/"+rule.divisor+" slowing. Adding the selected "+rule.radius_mm+" mm pair response changed average training error from "+(+data.interactions[0].mean_mm).toFixed(3)+" to "+(+pair.mean_mm).toFixed(3)+" mm.";
+}
+function compare(){
+  const rows=data.scores.filter(r=>r.recording===$("sample").value && r.tick===$("tick").value && r.condition===$("condition").value);
+  const max=Math.max(...rows.map(r=>+r.mean_mm));
+  $("bars").replaceChildren();
+  for(const row of rows){
+    const line=document.createElement("div");line.className="bar "+row.method;
+    const bar=document.createElement("i");bar.style.width=100*row.mean_mm/max+"%";
+    const score=document.createElement("strong");score.textContent=(+row.mean_mm).toFixed(2)+" mm";
+    line.append(labels[row.method],bar,score);$("bars").append(line);
+  }
+  const r=rows.at(-1);
+  $("score").textContent=labels[r.method]+" versus the previous hand setting · "+r.wins+" closer, "+r.losses+" farther, "+r.ties+" tied.";
+  $("coverage").textContent=r.scored+" of "+r.origins+" forecasts checked · "+r.identity+" identity conflicts · "+r.end+" beyond recording · "+r.occluded+" obscured targets.";
+  const pair=data.pairs.find(p=>p.tick===$("tick").value);
+  $("pair").textContent=pair.changed+" endpoints moved when the response was enabled. "+pair.occluded+" targets were obscured. Of the "+pair.scored+" we could check, "+pair.helped+" improved and "+pair.hurt+" got worse.";
+}
+$("train").onchange=grid;
+for(const id of ["sample","tick","condition"]) $(id).onchange=compare;
+grid();compare();
+</script>
+</html>

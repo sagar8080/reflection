@@ -2,7 +2,26 @@
 
 **Observe a process, query what happened, fork a moment in time and test a change.**
 
-Reflection is an open-source simulation engine in development. **Studio** turns a local video into tables you can query. The **camera experiments** explore what we can measure, track and predict. The **Blood kernel** runs alternative histories of a packing queue and projects the motion of groups of tracked points. Inferring simulation rules directly from footage is still a research goal.
+Reflection is an open-source simulation engine in development. **Studio** turns a local video into tables you can query. The **camera experiments** reconstruct motion and learn prediction settings from observations. The **Blood kernel** runs alternative histories of a packing queue and projects the motion of groups of tracked points.
+
+## Can Reflection learn how things move?
+
+Imagine measuring a fish's position twice. A tiny error in either measurement can make it look faster or slower than it is. How many recent positions should we use to estimate its motion?
+
+Reflection tried 66 combinations of motion history and slowing rate on four recordings. It chose to look back **up to four steps** (about 67 milliseconds) and reduce speed by about 4% each step. It also picked a rule that slows pairs approaching within 10 mm of each other.
+
+We froze those choices and checked **9,195 predictions** on four other recordings. Each prediction looked 0.2 seconds ahead. Smaller errors are better.
+
+| What changed | Average distance from the recorded point |
+| --- | ---: |
+| Previous model, using the last step | 7.27 mm |
+| Use the longer history with the previous slowing rate | **6.28 mm** |
+| Also use the fitted slowing rate | 6.35 mm |
+| Also use the fitted neighbor rule | 6.37 mm |
+
+**Most of the gain came from looking back a little further.** The full fitted rule beat the previous model in all four recordings. The simpler change to motion history did even better on average. We haven't established what forces made the fish move.
+
+The experiment starts with marked points from two cameras. Earlier experiments used these same recordings. [Explore the interactive comparison, see where the rules failed and reproduce the results](docs/learning.md).
 
 ## Do walls and nearby objects help predict motion?
 
@@ -190,4 +209,4 @@ See the [kernel evaluation](docs/kernel-evaluation.md) for the verified Apple Si
 - [Event contract and ordering rules](docs/contract.md)
 - [Synthetic input](examples/packing/orders.csv) and [expected summary](examples/packing/expected.csv)
 
-The packing rules use supplied service times. Learning rules from observations, persistent world versions and general simulation interfaces remain research and development goals. No private dataset, service account or model key is needed.
+The packing rules use supplied service times. The motion experiments use versioned observations and a small family of candidate rules. Turning arbitrary footage into a working simulation remains a research goal. No private dataset, service account or model key is needed.
