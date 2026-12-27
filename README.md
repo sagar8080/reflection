@@ -4,6 +4,27 @@
 
 Reflection is an open-source simulation engine in development. **Studio** turns a local video into tables you can query. The **camera experiments** explore what we can measure, track and predict. The **Blood kernel** forks a packing queue and compares two possible futures. Inferring simulation rules directly from footage is still a research goal.
 
+## What changes if one object stops?
+
+Reflection now saves a version of the observed world at every frame. In one recording, 3.6 seconds in, two tracked points were **100.33 mm apart**. We asked the Blood kernel to project the next 0.2 seconds twice from that same moment.
+
+| What we assumed | Projected distance between tracks 7 and 9 |
+| --- | ---: |
+| Both keep moving at their last measured velocities | 69.76 mm |
+| Track 9 stops immediately and track 7 keeps moving | 84.06 mm |
+
+Stopping track 9 adds **14.30 mm** to the projected distance. The two cameras gave us no usable 3D position for track 9 during that interval. Reflection leaves its recorded position blank and stores both projections separately.
+
+Across 9,195 cases where we could check the result 0.2 seconds later, continuing at the last velocity gave an average error of 8.45 mm. Holding the last position gave 15.38 mm. These simple rules let points move independently, even through walls.
+
+[Build the interactive world viewer, inspect the results and try the SQL](docs/world-history.md). This query shows what Reflection knew at 3.6 seconds in recording 8.
+
+```sql
+SELECT track, status, last_frame, x / 1000 AS x_mm, y / 1000 AS y_mm, z / 1000 AS z_mm
+FROM at_time(8, 3600000000)
+ORDER BY track
+```
+
 ## Is it the same object when it comes back into view?
 
 We used two calibrated cameras looking into a tank of zebrafish. We started from marked points, hid the fish IDs and removed points flagged as obscured. Reflection matched the views, reconstructed 3D positions and tried to keep the same tracking number when each fish reappeared.

@@ -2,6 +2,10 @@
 
 ## Current state
 
+**Milestone 7 · Versioned world history.** The [reproduction steps and SQL](docs/world-history.md) build a local DuckDB history from 3,600 stereo frames. The new native Blood entry point `kernel.motion.main` branches independent points into stopped and constant-velocity paths. The examples and projections are research outputs, separate from Studio and the packing replay. Replay preserved every earlier version and projection after future measurements were removed. The average 200 ms error was 8.45 mm for constant velocity on 9,195 scorable origins. Physical interventions remain unvalidated.
+
+On macOS arm64 with Blood 0.0.23 both demos agreed. With both native binaries built and `REFLECTION_ENGINE` set, 13 replay, 10 Studio, 18 DROID, 10 stereo, 7 world and 5 Blood tests passed with no skips. Run `python3 -m unittest discover -s research/world -v` for the new Python suite. Build the native binary first for both integration tests. Browser rendering remains unverified.
+
 **Milestone 6 · Calibrated stereo and identity recovery.** The [3D-ZeF experiment](docs/stereo.md) starts from marked 2D observations. Predicting motion recovered 132 of 188 complete gaps on four reserved recordings. Whole-sequence identity F1 was 0.647. The published XYZ coordinates share the same camera observations. Independent physical accuracy, raw pixel detection and recovery beyond one second remain open. The research viewer and tracker are separate from Studio and the kernel. Treat all eight recordings as examined.
 
 Run `python3 -m unittest discover -s research/stereo -v` from the root with the [stereo dependencies](research/stereo/requirements.txt). The [reproduction steps](docs/stereo.md#inspect-the-replay) include a real-data shuffle audit and the offline 3D viewer. On macOS arm64, both demos agreed. With the external executable set, 13 replay, 10 Studio, 18 DROID, 10 stereo and 4 Blood tests passed with no skips.

@@ -1,0 +1,122 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Reflection · World history</title>
+<style>
+:root{color-scheme:dark;--bg:#0b161c;--line:#31454e;--muted:#aec4cc;--mint:#71e7cc;--gold:#ffd098;--blue:#8abaff;background:var(--bg);color:#edf5fa;font:15px system-ui}
+body{max-width:1110px;margin:auto;padding:24px 4vw 48px;font-variant-numeric:tabular-nums}
+h1{font-size:clamp(24px,3vw,36px);letter-spacing:-.04em;margin:20px 0 5px}
+h2{font-size:19px;margin:0}p,small,label{color:var(--muted);line-height:1.5}p{margin:6px 0 12px}
+header,nav,.row{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
+header,.mint{color:var(--mint)}.gold{color:var(--gold)}.blue{color:var(--blue)}
+button,select{background:#1c303a;border:1px solid var(--line);border-radius:7px;color:inherit;font:inherit;padding:7px 11px;cursor:pointer}
+button:hover,select:hover{border-color:var(--mint)}button:disabled{opacity:.4}
+input{accent-color:var(--mint);display:block;width:100%;margin:12px 0;cursor:pointer}
+nav{justify-content:flex-start;margin:18px 0 2px}nav output{margin-left:auto}
+.grid{display:grid;grid-template-columns:1.2fr 1fr;gap:14px;margin:15px 0}
+section,aside{background:#11232c;border:1px solid var(--line);padding:16px;border-radius:12px;min-width:0}
+svg{display:block;max-width:100%;height:auto;margin:6px auto;width:480px;touch-action:manipulation}
+g[data-track]{cursor:pointer}
+.panel{border-block:1px solid var(--line);padding:14px 0;margin:12px 0}
+.cards{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:12px 0}
+article{padding:12px;border-radius:9px;background:#0c1921}
+article strong{display:block;font-size:22px;margin:6px 0}
+code{font-size:13px;overflow-wrap:anywhere}
+table{width:100%;border-collapse:collapse;text-align:left;font-size:14px;margin-top:10px}
+th,td{border-bottom:1px solid var(--line);padding:7px 4px;font-weight:400}
+th{color:var(--muted)}tr[data-track]:hover,tr.is-selected{background:#203d45;cursor:pointer}
+a{color:var(--mint)}#table{overflow:auto;max-height:250px}
+@media(max-width:780px){.grid{grid-template-columns:1fr}nav output{margin-left:0}body{padding:14px}}
+</style>
+<header><strong>Reflection / World history</strong><small>3D-ZeF · Local replay · 60 Hz</small></header>
+<h1>What changes if one track stops?</h1>
+<p>Choose a recorded moment. Compare two short projections from that version. The rest of the tracked points keep moving in both.</p>
+<nav>
+<label>Recording <select id="scene"></select></label>
+<button id="prev">−1</button><button id="next">+1</button>
+<button id="example">Before gap</button><button id="gap">During gap</button><button id="return">On return</button>
+<output id="clock"></output></nav>
+<input id="frame" aria-label="Recorded frame" type="range" min="1" step="1" value="217">
+<div class="grid">
+<section>
+<div class="row"><h2>Reconstructed positions</h2>
+<select id="view" aria-label="View"><option value="xy">Top · XY</option><option value="xz">Front · XZ</option><option value="yz">Side · YZ</option></select></div>
+<svg id="plot" viewBox="-25 -25 340 340" role="img" aria-label="Position plot with recorded trails and branch endpoints"></svg>
+<div class="row"><small>● Current point · grid 50 mm</small><small class="mint">◆ Coast</small><small class="gold">□ Stop</small><small class="blue">○ Later sighting</small></div>
+<p><small>Lines show up to 30 previous frames without a gap. Dashed lines are projections. Positions and distances use all three axes.</small></p>
+</section>
+<aside>
+<div class="row"><h2>Fork this version</h2><select id="track" aria-label="Selected track"></select></div>
+<p id="state"></p>
+<div class="panel">
+<div class="row"><b>Look ahead</b><output id="time"></output></div>
+<input id="ticks" aria-label="Projection steps" type="range" min="1" max="12" value="12">
+<div id="outcome"></div>
+</div>
+<div class="row"><b>Track history</b><small id="coverage"></small></div>
+<div id="table"><table><thead><tr><th>Track</th><th>State</th><th>Age</th><th>Speed</th></tr></thead><tbody id="body"></tbody></table></div>
+<small>Age is in frames. Missing tracks keep their last sighting. A return needs a second consecutive point before another fork.</small>
+</aside></div>
+<p><b>Parent version</b> <code id="version"></code></p>
+<p><small>Assumptions · Straight-line motion or an immediate stop. No forces, boundaries or reactions. A track number may change subjects. Source observations are reconstructed from marked camera points. <a href="../stereo/test/review.html">Open the identity review</a></small></p>
+<script>
+const worlds = /* WORLDS */;
+const $=id=>document.getElementById(id),scene=$('scene'),frame=$('frame'),track=$('track'),ticks=$('ticks');
+for(const id of Object.keys(worlds))scene.add(new Option(id,id));
+let selected='9';
+const mm=(p,q)=>Math.hypot(...p.map((x,i)=>x-q[i]))/1000;
+const fmt=n=>n.toFixed(2)+' mm';
+function draw(){
+ const seq=worlds[scene.value], n=+frame.value, k=+ticks.value, world=seq[n], all=world.tracks;
+ const entries=Object.entries(all), live=entries.filter(([,s])=>s.p), moving=live.filter(([,s])=>s.d);
+ if(!all[selected])selected=(moving[0]||live[0]||entries[0]||[''])[0];
+ const s=all[selected], future=seq[n+k]?.tracks[selected]?.p;
+ $('version').textContent=world.version;
+ $('prev').disabled=n===1;$('next').disabled=n===+frame.max;
+ $('clock').textContent='Frame '+n+' · '+(world.time/1e9).toFixed(3)+' s';
+ $('time').textContent=k+' ticks · '+Math.round(k*1000/60)+' ms';
+ $('coverage').textContent=live.length+' current · '+moving.length+' forkable';
+ track.replaceChildren(...entries.map(([id])=>new Option('Track '+id,id)));
+ track.value=selected;
+ $('body').innerHTML=entries.map(([id,t])=>'<tr data-track="'+id+'" class="'+(id===selected?'is-selected':'')+'"><td>#'+id+'</td><td>'+t.status+'</td><td>'+(n-t.last)+'</td><td>'+(t.d?(Math.hypot(...t.d)*.06).toFixed(1)+' mm/s':'—')+'</td></tr>').join('');
+ $('state').textContent=!s?'No active track.':!s.p?'No position at this frame. Last seen at frame '+s.last+'.':
+   'XYZ in mm · '+s.p.map(x=>(x/1000).toFixed(2)).join(' / ')+' · Camera rays missed by '+fmt(s.gap/1000);
+ let report='<p>Two consecutive measurements are required. This track has no motion estimate here.</p>';
+ if(s?.d){
+  const coast=s.coast[k-1], others=moving.filter(([id])=>id!==selected);
+  const nearest=p=>others.map(([id,t])=>[mm(p,t.coast[k-1]),id]).sort((a,b)=>a[0]-b[0])[0];
+  const card=(p,name,color)=>{const hit=nearest(p);return '<article class="'+color+'">'+name+'<strong>'+(hit?fmt(hit[0]):'—')+'</strong><small>'+(hit?'to #'+hit[1]:'No neighbor')+'</small></article>'};
+  report='<b>Nearest projected neighbor</b><div class="cards">'+card(coast,'Coast','mint')+card(s.p,'Stop #'+selected,'gold')+'</div><p>The two endpoints are '+fmt(mm(s.p,coast))+' apart.</p>';
+  report+='<small class="blue">'+(!seq[n+k]?'Beyond the recording.':!future?'No sighting of #'+selected+' at frame '+(n+k)+'.':'Frame '+(n+k)+' · Same-number sighting was '+fmt(mm(future,coast))+' from coast and '+fmt(mm(future,s.p))+' from stop.')+'</small>';
+ }
+ $('outcome').innerHTML=report;
+ const [i,j]=[...$('view').value].map(v=>'xyz'.indexOf(v));
+ const xy=p=>[p[i]/1000,(j===2?70:0)+p[j]/1000];
+ let svg='';
+ for(let a=0;a<=300;a+=50)svg+='<path d="M0 '+a+'H300 M'+a+' 0V300" stroke="#29414d" stroke-width=".7"/>';
+ const line=(p,q,c,dashed=false)=>'<path d="M'+xy(p).join(' ')+'L'+xy(q).join(' ')+'" fill="none" stroke="'+c+'" stroke-width="1.25" '+(dashed?'stroke-dasharray="3 2"':'')+'/>';
+ for(const [id,t] of live){
+  let p=t.p;
+  for(let f=n-1;f>=Math.max(1,n-30);f--){const q=seq[f].tracks[id]?.p;if(!q)break;svg+=line(p,q,id===selected?'#ffd098':'#557485');p=q}
+  if(t.d)svg+=line(t.p,t.coast[k-1],id===selected?'#71e7cc':'#89aaab',true);
+ }
+ for(const [id,t] of live){
+  const [x,y]=xy(t.p);
+  svg+='<g data-track="'+id+'" fill="'+(id===selected?'#ffd098':'#dbe9f1')+'"><circle cx="'+x+'" cy="'+y+'" r="3.3"/><text x="'+(x+5)+'" y="'+(y-4)+'" font-size="9">#'+id+'</text></g>';
+  if(t.d){const [a,b]=xy(t.coast[k-1]);svg+='<path d="M'+a+' '+(b-4)+'l4 4 -4 4 -4 -4Z" fill="'+(id===selected?'#71e7cc':'#739d9c')+'"/>'}
+  if(id===selected&&t.d)svg+='<rect x="'+(x-5)+'" y="'+(y-5)+'" width="10" height="10" stroke="#ffd098" fill="none"/>';
+ }
+ if(future&&s?.d){const [x,y]=xy(future);svg+='<circle cx="'+x+'" cy="'+y+'" r="6" fill="none" stroke="#8abaff" stroke-width="1.7"/>'}
+ $('plot').innerHTML=svg;
+}
+function jump(seq,n,id){scene.value=seq;frame.max=Object.keys(worlds[seq]).length;frame.value=n;selected=id;draw()}
+scene.onchange=()=>jump(scene.value,1,'');
+track.onchange=()=>{selected=track.value;draw()};
+$('body').onclick=$('plot').onclick=e=>{const t=e.target.closest('[data-track]');if(t){selected=t.dataset.track;draw()}};
+$('prev').onclick=()=>{frame.stepDown();draw()};$('next').onclick=()=>{frame.stepUp();draw()};
+$('example').onclick=()=>jump(8,217,'9');$('gap').onclick=()=>jump(8,241,'9');$('return').onclick=()=>jump(8,266,'9');
+$('view').onchange=ticks.oninput=frame.oninput=draw;
+jump(8,217,'9');
+</script>
+</html>
