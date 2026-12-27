@@ -1,0 +1,22 @@
+{
+  "schema": 1,
+  "revision": "02bb9e85c146b55671ffd7c66f8ce6a9a697ad7d",
+  "recordings": [
+    1,
+    2,
+    3,
+    4
+  ],
+  "tracks_sha256": "3fc9879cf4595aa2eef1d86b2df9dfb27448c8d2eda396caa2bb7349833edb53",
+  "clock_hz": 60,
+  "box_um": [
+    290000,
+    290000,
+    150000
+  ],
+  "fit_ticks": 12,
+  "raw_divisor": 16,
+  "window": 4,
+  "divisor": 24,
+  "radius_mm": 10
+}

@@ -8,7 +8,7 @@ def divide(n, d):
 
 def step(scene, rule, limits, radius, divisor):
     """Return fresh state and event counts. A scene maps track to (point, velocity)."""
-    speeds = {i: tuple(v if rule == "walls" else divide(v*(divisor-1), divisor)
+    speeds = {i: tuple(v if rule == "walls" or divisor == 0 else divide(v*(divisor-1), divisor)
                        for v in velocity) for i, (_, velocity) in scene.items()}
     impulses = {i: [] for i in scene}
     if rule == "coupled":

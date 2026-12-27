@@ -21,6 +21,14 @@ test "drag is symmetric about zero and changes speed before advancing" {
     assert bodies[0].p == [231, 269, 400]
 }
 
+test "zero disables damping but retains the pair response" {
+    let bodies: Vec<Body> = [Body { id: 1, p: [100, 100, 100], v: [30, 7, 3] },
+                  Body { id: 2, p: [160, 100, 100], v: [-10, 2, -4] }]
+    step(mut bodies, Box { size: [1000, 1000, 1000], radius: 60, drag: 0 }, .Coupled)?
+    assert bodies[0].p == [110, 107, 103]
+    assert bodies[1].p == [170, 102, 96]
+}
+
 test "a normal impulse conserves momentum without changing transverse components" {
     let bodies: Vec<Body> = [Body { id: 1, p: [100, 100, 100], v: [30, 7, 3] },
                   Body { id: 2, p: [160, 100, 100], v: [-10, 2, -4] }]

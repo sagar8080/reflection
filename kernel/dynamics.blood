@@ -64,7 +64,7 @@ priv fn step(mut bodies: Vec<Body>, bounds: Box, rule: Rule) fails { std.Malform
             if body.v[k] < -1000000 || body.v[k] > 1000000 {
                 fail std.Malformed { at: 0 }
             }
-            if rule != .Walls {
+            if rule != .Walls && bounds.drag != 0 {
                 body.v[k] = (body.v[k] * (bounds.drag - 1)) / bounds.drag
             }
         }
@@ -138,7 +138,8 @@ priv fn run() needs { std.sys.Env, std.sys.Fs, std.sys.Stdio }
     let ticks = std.num.parse_u64(args[1])?
     if ticks == 0 || ticks > 12 { fail std.Malformed { at: 0 } }
     let bounds = Box { size: triple(args, 2, 1)?, radius: integer(args[5], 1, 50000)?,
-                       drag: integer(args[6], 2, 1000000)? }
+                       drag: integer(args[6], 0, 1000000)? }
+    if bounds.drag == 1 { fail std.Malformed { at: 0 } }
     let lines = std.sys.Fs.read_text(args[0])?.lines()
     if lines.len() < 2 || lines[0] != "scene,track,x,y,z,dx,dy,dz" {
         fail std.Malformed { at: 0 }
