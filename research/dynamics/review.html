@@ -1,0 +1,135 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Reflection · Motion and interaction</title>
+<style>
+:root{color-scheme:dark;--ink:#eff9fd;--faded:#afc5ce;--edge:#324752;--green:#80e7cd;--gold:#ffc888;font:15px system-ui;background:#0a161d;color:var(--ink)}
+body{max-width:1080px;padding:26px 4vw 58px;margin:auto;font-variant-numeric:tabular-nums}
+header,nav,.row{display:flex;flex-wrap:wrap;gap:12px;align-items:center;justify-content:space-between}
+header,b{color:var(--green)}header{font-weight:650}h1{letter-spacing:-.035em;font-size:clamp(24px,3.2vw,36px);margin:20px 0 4px}
+h2{font-size:18px;margin:0}
+p,small,label{color:var(--faded);line-height:1.55}p{margin:5px 0 12px}
+nav{justify-content:flex-start;margin:15px 0}button,select{background:#1a2d37;border:1px solid var(--edge);border-radius:7px;color:inherit;font:inherit;padding:7px 10px;cursor:pointer}
+button:hover,select:hover{border-color:var(--green)}
+section,aside{background:#11222c;border-radius:12px;border:1px solid var(--edge);padding:16px;min-width:0}
+.grid{display:grid;grid-template-columns:1.28fr 1fr;gap:14px}
+input{accent-color:var(--green);cursor:pointer}#ticks{width:100%;margin:14px 0}
+#chart{display:block;width:100%;aspect-ratio:1.3;margin:10px 0}
+#legend{display:flex;flex-wrap:wrap;font-size:13px;gap:6px 12px}
+code{font-size:12px;overflow-wrap:anywhere}
+table{border-collapse:collapse;width:100%;margin:5px 0 14px}
+td,th{padding:8px 0;text-align:left;border-bottom:1px solid var(--edge);font-weight:400}
+th{color:var(--faded);font-size:13px}td:last-child,th:last-child{text-align:right}
+#impact{font-size:23px;color:var(--gold);display:block;letter-spacing:-.02em;margin:8px 0}
+@media(max-width:800px){.grid{grid-template-columns:1fr}body{padding:16px 12px}section,aside{padding:12px}}
+</style>
+<header>Reflection / Motion and interaction <small>3D-ZeF · Local experiment · 60 Hz</small></header>
+<h1>How much does a neighbor change the path?</h1>
+<p>Explore twelve ticks from the same recorded moment. Compare the motion rules or change one initial velocity and inspect the other tracks.</p>
+<nav>
+<button id="wall">Wall example</button><button id="help">Interaction helped</button>
+<button id="hurt">Interaction hurt</button><button id="neighbor">Neighbor response</button>
+</nav>
+<nav>
+<label>Recording <select id="seq"></select></label><label>Frame <select id="frame"></select></label>
+<label>Inspect <select id="focusTrack"></select></label>
+<label>Zero initial velocity <select id="stop"></select></label>
+</nav>
+<div class="grid">
+<section>
+<div class="row"><h2 id="heading"></h2><select id="plane" aria-label="View"><option>XY</option><option>XZ</option><option>YZ</option></select></div>
+<canvas id="chart" aria-label="Detailed projection of paths and boundary lines"></canvas>
+<div id="legend"></div>
+<p><small id="scale"></small></p>
+<div class="row"><label for="ticks">Look ahead</label><output id="time"></output></div>
+<input type="range" min="1" max="12" value="12" id="ticks">
+</section>
+<aside>
+<h2>Position error in 3D</h2>
+<table><thead><tr><th>Rule</th><th>Distance to reference</th></tr></thead><tbody id="errors"></tbody></table>
+<p id="evidence"></p>
+<h2>Simulated intervention</h2>
+<strong id="impact"></strong><p id="description"></p>
+<small>Only the initial velocity is set to zero. Other points may move it again. These changes are consequences of a proposed rule, without observed intervention outcomes.</small>
+</aside>
+</div>
+<p><small>Every point starts at a reconstructed 3D position. Walls cancel outward motion. Drag removes about 1/32 of velocity per tick. Coupling slows the approach of points within 30 mm. Proximity alone cannot establish contact. Examples above highlight extreme cases.</small></p>
+<p>Parent version · <code id="version"></code></p>
+<script>
+const worlds=/* DATA */;
+const $=id=>document.getElementById(id);
+const seq=$('seq'),frame=$('frame'),focusTrack=$('focusTrack'),stopMenu=$('stop'),ticks=$('ticks'),plane=$('plane');
+const models=[['coast','Constant velocity','#b4cad6'],['walls','Walls','#bb9df9'],['drag','Walls + drag','#80e7cd'],['coupled','Coupled','#ffca83']];
+const dist=(a,b)=>Math.hypot(...a.map((x,i)=>x-b[i]))/1000;
+function options(el,keys,value,prefix=''){
+ el.replaceChildren(...keys.map(k=>new Option(prefix+k,k)));
+ if(keys.includes(String(value)))el.value=value;
+}
+function choose(s,f,id,stop,view){
+ seq.value=s;options(frame,Object.keys(worlds[s]),f);
+ const ids=Object.keys(worlds[s][frame.value].points);
+ options(focusTrack,ids,id,'#');
+ options(stopMenu,['None',...(ids.length>1?ids:[])],stop);
+ if(view){plane.value=view;ticks.value=12}
+ draw();
+}
+function draw(){
+ const world=worlds[seq.value][frame.value],pts=world.points,id=focusTrack.value,p=pts[id];
+ const t=+ticks.value,i=t-1,truth=p.truth[t],stop=stopMenu.value,braked=pts[stop];
+ const paths=models.map(([key,label,c])=>[label,c,[p.p,...p[key].slice(0,t)]]);
+ const changed=q=>q.stops[stop]||q.coupled;
+ $('version').textContent=world.version;
+ $('time').textContent=t+' ticks · '+Math.round(t*1000/60)+' ms';
+ $('heading').textContent='Track #'+id+' · frame '+(+frame.value+t);
+ $('errors').innerHTML=models.map(([key,label,c])=>'<tr><td style="color:'+c+'">'+label+'</td><td>'+(truth?dist(p[key][i],truth).toFixed(2)+' mm':'—')+'</td></tr>').join('');
+ $('evidence').textContent=truth?'The white ring shows the later reference. Errors use all three axes.':'No scorable reference here. The starting identity, target visibility or recording length failed a scoring check.';
+ if(braked){
+  paths.push(['Changed #'+id,'#ff8aaa',[p.p,...changed(p).slice(0,t)]]);
+  if(stop!==id){
+   paths.push(['Original #'+stop,'#80a5ff',[braked.p,...braked.coupled.slice(0,t)]],['Changed #'+stop,'#d7e4ff',[braked.p,...changed(braked).slice(0,t)]]);
+  }
+  const neighbors=Object.keys(pts).filter(k=>k!==stop&&dist(changed(pts[k])[i],pts[k].coupled[i])>0);
+  $('impact').textContent=dist(changed(p)[i],p.coupled[i]).toFixed(2)+' mm shift for #'+id;
+  $('description').textContent='Changing #'+stop+' shifted '+neighbors.length+' other endpoint'+(neighbors.length===1?'':'s')+(neighbors.length?' ('+neighbors.map(k=>'#'+k).join(', ')+')':'')+'.';
+ }else{
+  $('impact').textContent=dist(p.coupled[i],p.drag[i]).toFixed(2)+' mm from coupling';
+  $('description').textContent=Object.keys(pts).length>1?'Choose an initial velocity to zero and see which other paths change.':'Only one eligible track at this frame.';
+ }
+ $('legend').innerHTML=paths.map(([name,c])=>'<span style="color:'+c+'">● '+name+'</span>').join('')+(truth?'<span>○ Reference</span>':'');
+ const [u,v]=Array.from(plane.value,k=>'XYZ'.indexOf(k));
+ const chart=$('chart'),ctx=chart.getContext('2d'),w=chart.clientWidth,h=chart.clientHeight;
+ chart.width=w*devicePixelRatio;chart.height=h*devicePixelRatio;ctx.scale(devicePixelRatio,devicePixelRatio);
+ const points=paths.flatMap(a=>a[2]);if(truth)points.push(truth);
+ const bounds=d=>{const values=points.map(q=>q[d]);return [Math.min(...values),Math.max(...values)]};
+ const [x0,x1]=bounds(u),[y0,y1]=bounds(v);
+ const scale=Math.min((w-72)/Math.max(x1-x0,20000),(h-68)/Math.max(y1-y0,20000));
+ const x=a=>w/2+(a-(x0+x1)/2)*scale,y=a=>h/2+(a-(y0+y1)/2)*scale;
+ const xy=q=>[x(q[u]),y(q[v])];
+ const limits=[290000,290000,150000],pitch=scale*5000>=22?5000:scale*10000>=20?10000:25000;
+ ctx.fillStyle='#261f2d';ctx.fillRect(0,0,w,h);
+ ctx.fillStyle='#0d1c24';ctx.fillRect(x(0),y(0),limits[u]*scale,limits[v]*scale);
+ ctx.strokeStyle='#38505c';ctx.lineWidth=.6;ctx.beginPath();
+ for(let k=0;k<=300000;k+=pitch){ctx.moveTo(x(k),0);ctx.lineTo(x(k),h);ctx.moveTo(0,y(k));ctx.lineTo(w,y(k))}
+ ctx.stroke();ctx.strokeStyle='#bb9df9';ctx.lineWidth=2;ctx.strokeRect(x(0),y(0),limits[u]*scale,limits[v]*scale);
+ ctx.lineCap='round';
+ paths.forEach(([,c,trail],j)=>{
+  ctx.strokeStyle=c;ctx.lineWidth=Math.max(1.7,4-j*.6);ctx.setLineDash(j>=4?[5,4]:[]);
+  ctx.beginPath();trail.forEach(q=>ctx.lineTo(...xy(q)));ctx.stroke();ctx.setLineDash([]);
+  ctx.fillStyle=c;ctx.beginPath();ctx.arc(...xy(trail.at(-1)),Math.max(2.7,6-j*.75),0,2*Math.PI);ctx.fill();
+ });
+ ctx.fillStyle='white';ctx.font='12px system-ui';const [a,b]=xy(p.p);ctx.fillRect(a-3,b-3,6,6);ctx.fillText('#'+id,a+6,b-9);
+ if(truth){ctx.strokeStyle='white';ctx.lineWidth=2;ctx.beginPath();ctx.arc(...xy(truth),8,0,2*Math.PI);ctx.stroke()}
+ $('scale').textContent=plane.value[0]+' →  '+plane.value[1]+' ↓   ·   Grid '+pitch/1000+' mm   ·   Purple edges mark walls. Overlapping paths may hide each other.';
+}
+options(seq,Object.keys(worlds),7);
+seq.onchange=()=>choose(seq.value,frame.value);
+frame.onchange=()=>choose(seq.value,frame.value,focusTrack.value,stopMenu.value);
+focusTrack.onchange=stopMenu.onchange=plane.onchange=ticks.oninput=window.onresize=draw;
+$('wall').onclick=()=>choose(5,499,1,'None','XY');
+$('help').onclick=()=>choose(6,27,1,'None','XY');
+$('hurt').onclick=()=>choose(7,194,6,'None','XY');
+$('neighbor').onclick=()=>choose(7,237,8,4,'YZ');
+$('neighbor').click();
+</script>
+</html>

@@ -2,7 +2,24 @@
 
 **Observe a process, query what happened, fork a moment in time and test a change.**
 
-Reflection is an open-source simulation engine in development. **Studio** turns a local video into tables you can query. The **camera experiments** explore what we can measure, track and predict. The **Blood kernel** forks a packing queue and compares two possible futures. Inferring simulation rules directly from footage is still a research goal.
+Reflection is an open-source simulation engine in development. **Studio** turns a local video into tables you can query. The **camera experiments** explore what we can measure, track and predict. The **Blood kernel** runs alternative histories of a packing queue and projects the motion of groups of tracked points. Inferring simulation rules directly from footage is still a research goal.
+
+## Do walls and nearby objects help predict motion?
+
+We replayed four recordings of zebrafish and asked where each tracked point would be 0.2 seconds later. We could check 9,195 predictions against the later camera observations. Lower error is better.
+
+| Motion rule | Average position error |
+| --- | ---: |
+| Keep moving at the same velocity | 8.45 mm |
+| Also stop outward motion at the tank walls | 8.21 mm |
+| Also slow down gradually | **7.27 mm** |
+| Also slow the approach of nearby pairs | 7.36 mm |
+
+**Walls and gradual slowing helped. The interaction rule made predictions worse.** Of the 604 scored cases where it changed the endpoint, it helped 202 and hurt 402.
+
+We can also change one track and rerun the whole group. In one simulation, setting track 4's initial velocity to zero shifted track 8's predicted position by 19.59 mm. The recording contains no such intervention, so we don't know whether the real fish would have responded that way.
+
+[Explore the interactive paths, inspect the misses and reproduce the results](docs/dynamics.md).
 
 ## What changes if one object stops?
 
@@ -15,7 +32,7 @@ Reflection now saves a version of the observed world at every frame. In one reco
 
 Stopping track 9 adds **14.30 mm** to the projected distance. The two cameras gave us no usable 3D position for track 9 during that interval. Reflection leaves its recorded position blank and stores both projections separately.
 
-Across 9,195 cases where we could check the result 0.2 seconds later, continuing at the last velocity gave an average error of 8.45 mm. Holding the last position gave 15.38 mm. These simple rules let points move independently, even through walls.
+Across the same 9,195 cases, continuing at the last velocity gave an average error of 8.45 mm. Holding the last position gave 15.38 mm. This earlier experiment lets points move independently, even through walls.
 
 [Build the interactive world viewer, inspect the results and try the SQL](docs/world-history.md). This query shows what Reflection knew at 3.6 seconds in recording 8.
 

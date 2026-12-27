@@ -1,0 +1,53 @@
+namespace kernel.dynamics
+
+priv fn setup() -> Box {
+    Box { size: [1000, 1000, 1000], radius: 100, drag: 32 }
+}
+
+test "a corner cancels both outward components but preserves tangential speed" {
+    let bodies: Vec<Body> = [Body { id: 1, p: [10, 995, 51], v: [-10, 14, -2] }]
+    step(mut bodies, setup(), .Walls)?
+    assert bodies[0].p == [0, 1000, 49]
+    assert bodies[0].v == [0, 0, -2]
+    assert bodies[0].walls == 2
+    step(mut bodies, setup(), .Walls)?
+    assert bodies[0].p == [0, 1000, 47]
+}
+
+test "drag is symmetric about zero and changes speed before advancing" {
+    let bodies: Vec<Body> = [Body { id: 1, p: [200, 300, 400], v: [33, -33, -1] }]
+    step(mut bodies, setup(), .Drag)?
+    assert bodies[0].v == [31, -31, 0]
+    assert bodies[0].p == [231, 269, 400]
+}
+
+test "a normal impulse conserves momentum without changing transverse components" {
+    let bodies: Vec<Body> = [Body { id: 1, p: [100, 100, 100], v: [30, 7, 3] },
+                  Body { id: 2, p: [160, 100, 100], v: [-10, 2, -4] }]
+    respond(mut bodies, 60)
+    assert bodies[0].v == [10, 7, 3]
+    assert bodies[1].v == [10, 2, -4]
+}
+
+test "three simultaneous neighbors see the same pre-step positions in either order" {
+    let a = Body { id: 1, p: [100, 100, 100], v: [32, 0, 0] }
+    let b = Body { id: 2, p: [175, 100, 100], v: [0, 0, 0] }
+    let c = Body { id: 3, p: [250, 100, 100], v: [-32, 0, 0] }
+    let f: Vec<Body> = [a.clone(), b.clone(), c.clone()]
+    let r: Vec<Body> = [c.clone(), b.clone(), a.clone()]
+    step(mut f, setup(), .Coupled)?
+    step(mut r, setup(), .Coupled)?
+    assert f[0] == r[2] && f[1] == r[1] && f[2] == r[0]
+    assert f[1].neighbors == 2 && f[1].v[0] == 0
+    assert f[0].v[0] == 24 && f[2].v[0] == -24
+    assert a.p[0] == 100 && a.v[0] == 32
+}
+
+test "coincident and separating pairs have no impulse" {
+    let bodies: Vec<Body> = [Body { id: 1, p: [100, 100, 100], v: [0, 0, 0] },
+                  Body { id: 2, p: [100, 100, 100], v: [-2, 0, 0] },
+                  Body { id: 3, p: [150, 100, 100], v: [2, 0, 0] }]
+    let before = bodies.clone()
+    respond(mut bodies, 100)
+    assert before == bodies
+}

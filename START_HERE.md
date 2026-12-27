@@ -2,6 +2,10 @@
 
 ## Current state
 
+**Milestone 8 · Motion and interaction.** The [dynamics experiment](docs/dynamics.md) builds on the existing world history. A separate native Blood executable advances whole groups together. On 9,195 scorable forecasts at 200 ms, adding walls and drag lowered mean error from 8.45 to 7.27 mm. The proposed pair response increased it to 7.36 mm. Keep walls and drag as the next comparison point. The experiments use previously examined data. Neither contact nor a physical response to an intervention was verified.
+
+Follow the [build and verification steps](docs/dynamics.md#reproduce-and-check) for the local viewer and executable. On macOS arm64 with Blood 0.0.23, the demos agreed. With all three binaries built and `REFLECTION_ENGINE` set, 13 replay, 10 Studio, 18 DROID, 10 stereo, 7 world, 6 dynamics and 10 Blood tests passed without skips. The 10 Blood tests passed in all three configurations. The new Python suite runs with `python3 -m unittest discover -s research/dynamics -v`. Browser interaction remains visually unverified.
+
 **Milestone 7 · Versioned world history.** The [reproduction steps and SQL](docs/world-history.md) build a local DuckDB history from 3,600 stereo frames. The new native Blood entry point `kernel.motion.main` branches independent points into stopped and constant-velocity paths. The examples and projections are research outputs, separate from Studio and the packing replay. Replay preserved every earlier version and projection after future measurements were removed. The average 200 ms error was 8.45 mm for constant velocity on 9,195 scorable origins. Physical interventions remain unvalidated.
 
 On macOS arm64 with Blood 0.0.23 both demos agreed. With both native binaries built and `REFLECTION_ENGINE` set, 13 replay, 10 Studio, 18 DROID, 10 stereo, 7 world and 5 Blood tests passed with no skips. Run `python3 -m unittest discover -s research/world -v` for the new Python suite. Build the native binary first for both integration tests. Browser rendering remains unverified.
