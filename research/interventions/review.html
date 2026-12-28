@@ -1,0 +1,111 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Reflection · Intervention lab</title>
+<style>
+:root{color-scheme:dark;--green:#84f1ce;--amber:#ffd08e;--quiet:#afc4cf;--edge:#304852;background:#09151d;color:#ecf6fa;font:15px system-ui}
+body{margin:auto;max-width:1040px;padding:24px 4vw 52px;font-variant-numeric:tabular-nums}
+header,nav,.line{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:12px}
+header{color:var(--green);font-weight:650}h1{font-size:clamp(24px,3vw,34px);letter-spacing:-.04em;margin:20px 0 2px}
+small,p,label{color:var(--quiet);line-height:1.55}p{margin:5px 0 16px}
+button,select{padding:8px 12px;border:1px solid var(--edge);background:#17313f;border-radius:8px;color:inherit;font:inherit;cursor:pointer}
+button:hover,select:hover{border-color:var(--green)}#reveal{background:var(--green);color:#0e2a26;font-weight:650}
+nav{justify-content:flex-start}main{display:grid;grid-template-columns:1.7fr 1fr;gap:14px;margin:16px 0}
+section,aside{background:#11232e;border:1px solid var(--edge);padding:18px;border-radius:12px;min-width:0}
+h2{font-size:16px;margin:0 0 5px}svg{display:block;width:100%;cursor:pointer;margin-top:10px}
+input{display:block;accent-color:var(--green);cursor:pointer;width:100%;margin:10px 0}
+strong{font-size:24px;color:var(--green);display:block;margin:5px 0}#actual{color:var(--amber)}
+#phase{font-size:13px;color:var(--amber)}#legend{font-size:13px}#source{overflow-wrap:anywhere}
+hr{border:0;border-bottom:1px solid var(--edge);margin:14px 0}#detail{font-size:14px;margin-bottom:4px}
+@media(max-width:760px){main{grid-template-columns:1fr}section,aside{padding:12px}body{padding:14px 12px}nav{gap:8px}}
+</style>
+<header>Reflection<span>11 &nbsp; / &nbsp; Intervention lab</span></header>
+<h1 id="question">How much does thrust change?</h1>
+<p>Choose a setting from an actual wind tunnel run. Compare two Blood branches, then reveal the measurements for the same design.</p>
+<nav>
+<select id="sweep" aria-label="Experiment"></select>
+<select id="model" aria-label="Response model"><option value="interaction">With interaction terms</option><option value="base">Without interaction terms</option></select>
+<button id="reset">Restore scored pair</button>
+</nav>
+<main>
+<section>
+<div class="line"><h2>Thrust · reference N</h2><small id="legend"></small></div>
+<svg id="plot" role="img" aria-label="Predicted and recorded thrust across available settings"></svg>
+<div class="line"><label id="change" for="range"></label><span id="phase"></span></div>
+<input type="range" min="0" step="1" id="range">
+<small id="held"></small>
+</section>
+<aside aria-live="polite">
+<h2>Predicted change</h2><strong id="effect"></strong><small id="levels"></small>
+<hr><h2>Recorded change</h2><strong id="actual"></strong><p id="comparison"></p>
+<button id="reveal">Reveal observations</button>
+<p id="detail"></p>
+</aside>
+</main>
+<p id="note"></p>
+<small id="source"></small>
+<script>
+const trials=__DATA__;
+const $=id=>document.getElementById(id), plot=$("plot"), range=$("range");
+const fmt=v=>v.toFixed(2)+" N", signed=v=>(v>0?"+":"")+fmt(v);
+let run,shown=false,wind,x;
+trials.forEach((r,i)=>{
+ const label="11 × "+r.pitch+" in · "+(r.regime==="wind"?r.rpm+" RPM":"Still air");
+ $("sweep").add(new Option(label,i));
+});
+function load(){
+ run=trials[+$("sweep").value];wind=run.regime==="wind";
+ range.max=run.points.length-1;range.value=run.end;shown=false;
+ $("question").textContent=wind?"What if the airflow changes?":"What if the propeller spins faster?";
+ $("held").textContent=wind?"Fixed rotation at "+run.rpm+" RPM. J is airspeed divided by rotation rate and diameter.":"Still air. The propeller design stays fixed as rotation speed changes.";
+ $("note").textContent="All forces use the same reference air density of 1.225 kg/m³. "+(wind?
+  "The published airflow correction uses thrust. This comparison checks a corrected curve. The separate hidden-force estimator uses power and never sees airflow.":
+  "Only the scored pair counts toward the benchmark. Other selections let you explore how the model behaves at recorded speeds.");
+ render();
+}
+function render(){
+ const p=run.points,i=+range.value,a=p[run.start],b=p[i],key=$("model").value;
+ const predicted=b[key]-a[key],measured=b.measured-a.measured;
+ const unit=u=>wind?"J "+u.toFixed(3):u+" RPM";
+ $("change").textContent=unit(a.u)+" → "+unit(b.u);
+ $("phase").textContent=i===run.end?"Scored pair":"Exploration";
+ $("effect").textContent=signed(predicted);
+ $("levels").textContent=fmt(a[key])+" → "+fmt(b[key]);
+ $("actual").textContent=shown?signed(measured):"Hidden";
+ $("comparison").textContent=shown?fmt(a.measured)+" → "+fmt(b.measured)+". Absolute error "+fmt(Math.abs(measured-predicted))+".":"The response model receives only the settings and fitted coefficients.";
+ $("detail").textContent=shown && wind?"Using the power reading at the selected point, the separate estimator gives "+fmt(b.hidden)+" of thrust.":"";
+ $("source").textContent="UIUC Propeller Database · Volume 1 · "+run.source+" · Source lines "+a.line+" and "+b.line;
+ $("reveal").textContent=shown?"Hide observations":"Reveal observations";
+ $("legend").textContent=shown?"Mint · model     /     Gold · recorded":"Mint · model";
+ const w=plot.clientWidth||540,h=254;
+ plot.setAttribute("viewBox","0 0 "+w+" "+h);
+ const lo=p[0].u,hi=p.at(-1).u;
+ x=u=>42+(w-58)*(u-lo)/(hi-lo);
+ const values=p.flatMap(q=>shown?[q[key],q.measured]:[q[key]]);
+ const bottom=Math.min(0,Math.floor(Math.min(...values))),top=Math.ceil(Math.max(...values));
+ const y=v=>216-194*(v-bottom)/(top-bottom);
+ let svg="";
+ for(let j=0;j<=4;j++){
+  const v=bottom+(top-bottom)*j/4;
+  svg+='<path stroke="#324955" d="M42 '+y(v)+' H'+(w-16)+'"/><text x="34" y="'+(y(v)+4)+'" text-anchor="end" font-size="11" fill="#afc4cf">'+v.toFixed(1)+'</text>';
+ }
+ for(const u of [lo,hi])svg+='<text x="'+x(u)+'" text-anchor="'+(u===lo?"start":"end")+'" y="241" font-size="12" fill="#afc4cf">'+unit(u)+'</text>';
+ for(const t of [a,b])svg+='<path stroke="#a4bbc4" stroke-dasharray="3 3" d="M'+x(t.u)+' 14 V218"/>';
+ function trace(k,color){
+  svg+='<polyline points="'+p.map(q=>x(q.u)+","+y(q[k])).join(" ")+'" fill="none" stroke="'+color+'" stroke-width="2"/>';
+  for(const q of p)svg+='<circle cx="'+x(q.u)+'" cy="'+y(q[k])+'" r="'+(q===a||q===b?5:2.4)+'" fill="'+color+'" stroke="#11232e"/>';
+ }
+ trace(key,"#84f1ce");if(shown)trace("measured","#ffd08e");plot.innerHTML=svg;
+}
+plot.onclick=e=>{
+ const d=q=>Math.abs(x(q.u)-(e.clientX-plot.getBoundingClientRect().left));
+ range.value=run.points.reduce((k,q,i)=>d(q)<d(run.points[k])?i:k,0); render();
+};
+$("reveal").onclick=()=>{shown=!shown;render()};
+$("sweep").onchange=$("reset").onclick=load;
+range.oninput=$("model").onchange=render;
+window.addEventListener("resize",render);
+load();
+</script>
+</html>

@@ -1,0 +1,67 @@
+namespace kernel.response
+
+// A paired response surface. x is fixed, and one of r or j changes.
+// Inputs are thousandths, coefficients billionths and output quadrillionths.
+@derive(Copy, Eq)
+priv struct Controls { x: i64, r: i64, j: i64 }
+
+priv fn bounded(text: str, bound: i64) -> i64 fails { std.Malformed, std.Overflow } {
+    let value = std.num.parse_i64(text)?
+    if value < -bound || value > bound { fail std.Malformed { at: 0 } }
+    value
+}
+
+priv fn response(c: Controls, w: [i64; 9]) -> i64 {
+    // 9 terms of at most 4000² × 10^10 each fit in a signed 64-bit integer.
+    let terms: [i64; 9] = [1000000, c.x*1000, c.x*c.x, c.r*1000, c.j*1000,
+                           c.j*c.j, c.x*c.r, c.x*c.j, c.r*c.j]
+    let total: i64 = 0
+    for i in 0..9 { total += terms[i] * w[i] }
+    total
+}
+
+priv fn run() needs { std.sys.Env, std.sys.Fs, std.sys.Stdio }
+    fails { std.sys.IoError, std.Malformed, std.Overflow } {
+    let args = std.os.args()
+    if args.len() != 1 { fail std.Malformed { at: 0 } }
+    let lines = std.sys.Fs.read_text(args[0])?.lines()
+    if lines.len() < 2 || lines[0] != "id,x,r0,j0,r1,j1,b0,bx,bxx,br,bj,bjj,bxr,bxj,brj" {
+        fail std.Malformed { at: 0 }
+    }
+    let output = "id,base,changed\n"
+    let last: u64 = 0
+    for i in 1..lines.len() {
+        let f = lines[i].split(",")
+        if f.len() != 15 { fail std.Malformed { at: i } }
+        let id = std.num.parse_u64(f[0])?
+        if id <= last { fail std.Malformed { at: i } }
+        last = id
+        let a = Controls { x: bounded(f[1], 4000)?, r: bounded(f[2], 4000)?, j: bounded(f[3], 4000)? }
+        let b = Controls { x: a.x, r: bounded(f[4], 4000)?, j: bounded(f[5], 4000)? }
+        if (a.r == b.r) == (a.j == b.j) { fail std.Malformed { at: i } }
+        let w: [i64; 9] = [0, 0, 0, 0, 0, 0, 0, 0, 0]
+        for k in 0..9 { w[k] = bounded(f[k+6], 10000000000)? }
+        let base = response(a, w)
+        let changed = response(b, w)
+        output.push("$id,$base,$changed\n")
+    }
+    std.sys.Stdio.write_out(output)?
+}
+
+pub fn main() -> u8 needs { std.sys.Env, std.sys.Fs, std.sys.Stdio } {
+    try {
+        run()?
+        0
+    } catch {
+        _ => { std.sys.Stdio.eprintln("expected response <ordered pairs.csv> with one changed control"); 1 },
+    }
+}
+
+test "signed interaction changes the slope and preserves both branches" {
+    let a = Controls { x: -500, r: 200, j: 250 }
+    let b = Controls { x: -500, r: 200, j: 450 }
+    let w: [i64; 9] = [0, 0, 0, 0, 2, 0, 0, 6, 0]
+    assert response(a, w) == -250000
+    assert response(b, w) == -450000
+    assert response(a, w) == -250000
+}

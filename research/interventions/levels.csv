@@ -1,0 +1,7 @@
+design,method,readings,mae_ct,mae_n
+7.0,hidden_base,109,0.0287271,1.474813
+7.0,hidden_power,109,0.0080849,0.43958
+8.5,hidden_base,125,0.0290066,1.405437
+8.5,hidden_power,125,0.0066309,0.352498
+all,hidden_base,234,0.0288764,1.437753
+all,hidden_power,234,0.0073082,0.393062

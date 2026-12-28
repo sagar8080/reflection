@@ -2,7 +2,22 @@
 
 **Observe a process, query what happened, fork a moment in time and test a change.**
 
-Reflection is an open-source simulation engine in development. **Studio** turns a local video into tables you can query. The **camera experiments** reconstruct motion and learn prediction settings from observations. The **Blood kernel** runs alternative histories of a packing queue and projects the motion of groups of tracked points.
+Reflection is an open-source simulation engine in development. **Studio** turns a local video into tables you can query. The **camera experiments** reconstruct motion and learn prediction settings from observations. The **Blood kernel** runs alternative histories of a packing queue, projects groups of tracked points and compares interventions using learned rules.
+
+## What if the same propeller spun faster?
+
+Researchers at the University of Illinois [tested propellers at different speeds](https://m-selig.ae.illinois.edu/props/volume-1/propDB-volume-1.html). Reflection learned from three designs. We kept two other designs out of training, predicted the change in thrust, then checked what the researchers recorded in still air.
+
+| Propeller | Speed change | Predicted increase | Recorded increase |
+| --- | --- | ---: | ---: |
+| 11 × 7 inches | 2,869 → 4,879 RPM | 3.34 N | 3.52 N |
+| 11 × 8.5 inches | 3,115 → 5,027 RPM | 3.57 N | 3.41 N |
+
+We converted the published measurements and predictions to newtons using the same reference air density. **The model underestimated one change and overestimated the other.** Its average miss was 0.17 N. A simpler fit also missed by 0.17 N. Two comparisons give us little reason to prefer the extra complexity.
+
+**Could we estimate thrust if the force reading were missing?** We hid thrust on 234 measurements with the wind tunnel running. Using the power reading reduced the average miss from 1.44 N to 0.39 N. The simulation above had to predict the speed change without that extra reading.
+
+[Try the local intervention viewer, reveal the measurements and reproduce the tests](docs/interventions.md).
 
 ## Did the runner accelerate, or did a marker wobble?
 
