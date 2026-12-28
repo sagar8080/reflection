@@ -1,0 +1,123 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Reflection · Motion and force</title>
+<style>
+:root{color-scheme:dark;font:15px system-ui;background:#09151d;color:#eff9fd;--muted:#b2c5cf;--edge:#304651;--mint:#82e8cc;--gold:#ffca86;--blue:#8acbff;--red:#ff959e}
+body{max-width:1060px;padding:28px 4vw 50px;margin:auto;font-variant-numeric:tabular-nums}
+header,nav,.row{display:flex;align-items:center;gap:12px;flex-wrap:wrap;justify-content:space-between}
+header{color:var(--mint);font-weight:650}h1{letter-spacing:-.04em;font-size:clamp(24px,4vw,36px);margin:20px 0 5px}
+h2{font-size:16px;line-height:1.3;margin:0}p,small,label{line-height:1.55;color:var(--muted)}
+p{margin:6px 0 14px}section{background:#11222c;border-radius:14px;border:1px solid var(--edge);padding:18px;margin-top:15px}
+button,select{background:#193340;border:1px solid var(--edge);color:inherit;font:inherit;border-radius:7px;padding:7px 10px;cursor:pointer}
+button:hover,select:hover{border-color:var(--mint)}input{accent-color:var(--mint);cursor:pointer;vertical-align:middle}
+#time{width:100%;margin:14px 0 4px}nav{justify-content:flex-start}svg{display:block;width:100%;cursor:crosshair;margin:4px 0 8px}
+#legend{font-size:13px;display:flex;flex-wrap:wrap;gap:5px 18px;margin-bottom:8px}
+.cards{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
+.cards b{font-size:23px;display:block;margin:10px 0 6px}.cards p{margin:0}
+#details{color:var(--muted);font-size:14px}#marker{color:var(--mint)}#plate{color:var(--gold)}#model{color:var(--blue)}
+@media(max-width:690px){.cards{grid-template-columns:1fr;gap:0}section{padding:12px}body{padding:16px 12px}.cards b{font-size:19px}}
+</style>
+<header>Reflection<span>10 &nbsp; / &nbsp; Sensor evidence</span></header>
+<h1>When does a force explain motion?</h1>
+<p>Scrub through a run. Compare vertical acceleration from three optical markers with the force recorded underfoot. Positive acceleration points up.</p>
+<nav>
+<select id="trial" aria-label="Recording"><option value="run700">7.0 m/s · Comparison</option><option value="run520">5.2 m/s · Calibration</option></select>
+<button id="next">Next loaded interval</button>
+<button id="disagree">Next unresolved estimate</button>
+</nav>
+<section>
+<div class="row"><h2>Vertical acceleration · m/s²</h2>
+<div><label><input id="raw" type="checkbox"> Raw rear marker</label> &nbsp;
+<label><input id="lag" type="checkbox"> Delay force by 100 ms</label></div></div>
+<div id="legend"><span style="color:var(--mint)">━ Optical average</span><span style="color:var(--blue)">━ From force</span><span style="color:var(--red)" id="extra"></span></div>
+<svg id="chart" role="img" aria-label="Synchronized acceleration and vertical force traces"></svg>
+<input id="time" type="range" min="0" value="0" step="1" aria-label="Frame">
+<div class="row"><strong id="stamp"></strong><span id="details"></span></div>
+</section>
+<div class="cards" aria-live="polite">
+<section><h2>Optical acceleration</h2><b id="marker"></b><p id="agreement"></p></section>
+<section><h2>Plate reading</h2><b id="plate"></b><p id="contact"></p></section>
+<section><h2>Force model</h2><b id="model"></b><p id="error"></p></section>
+</div>
+<p style="margin-top:16px">The optical estimate uses 40 ms on either side of the selected frame. The model appears only where the full window has measured load and the timing check is available. A low plate reading can also mean a step fell outside the plates.</p>
+<small>VECTOR · Running Data and Models · One runner · 250 Hz motion capture · 1,500 Hz force sampled here at camera times</small>
+<script>
+const data=__DATA__;
+const $=id=>document.getElementById(id);
+const chart=$("chart"), slider=$("time");
+let rows,W,x;
+function plot(){
+ W=Math.max(300,chart.clientWidth);
+ chart.setAttribute("viewBox","0 0 "+W+" 318");
+ const left=46,right=W-12;
+ x=i=>left+(right-left)*i/(rows.length-1);
+ const signal=$("lag").checked?"lagged":"model";
+ const fields=["accel",signal];
+ if($("raw").checked)fields.push("sacrum_raw");
+ const max=10*Math.ceil(Math.max(...rows.flatMap(r=>fields.map(k=>Math.abs(r[k]||0))))/10);
+ const peak=500*Math.ceil(Math.max(...rows.map(r=>r.force_n))/500);
+ const y=v=>104-v*88/max, z=v=>287-v*62/peak;
+ let svg="";
+ function grid(v,top){
+  svg+='<path stroke="#34515e" d="M'+left+' '+top+' H'+right+'"/><text x="38" y="'+(top+4)+'" text-anchor="end" fill="#b2c5cf" font-size="11">'+v+'</text>';
+ }
+ for(const v of [-max,0,max])grid(v,y(v));
+ for(const v of [0,peak])grid(v,z(v));
+ svg+='<text x="'+left+'" y="212" fill="#ffca86" font-size="13">Vertical force · N</text>';
+ function trace(key,map,color,width){
+  let d="",start=true;
+  rows.forEach((r,i)=>{
+   if(r[key]===null){start=true;return}
+   d+=(start?"M":"L")+x(i).toFixed(2)+" "+map(r[key]).toFixed(2);
+   start=false;
+  });
+  svg+='<path d="'+d+'" fill="none" stroke="'+color+'" stroke-width="'+width+'"/>';
+ }
+ if($("raw").checked)trace("sacrum_raw",y,"#ff959e",1);
+ $("extra").textContent=$("raw").checked?"━ Raw rear marker":"";
+ trace("accel",y,"#82e8cc",2);
+ trace(signal,y,"#8acbff",2.5);
+ trace("force_n",z,"#ffca86",2);
+ for(let j=0;j<=4;j++){
+  const i=Math.round(j*(rows.length-1)/4);
+  svg+='<text x="'+x(i)+'" y="308" text-anchor="'+(j===4?"end":"middle")+'" fill="#b2c5cf" font-size="11">'+rows[i].time_ms+' ms</text>';
+ }
+ chart.innerHTML=svg+'<path id="cursor" stroke="#ffffff" stroke-dasharray="4 3" d="M0 5V289"/>';
+ show();
+}
+function show(){
+ const i=+slider.value,r=rows[i];
+ const a=$("lag").checked?r.lagged:r.model;
+ $("cursor").setAttribute("transform","translate("+x(i)+",0)");
+ $("stamp").textContent=r.time_ms+" ms · Frame "+r.frame;
+ $("details").textContent="Plate sample "+r.plate_index+" · Estimate available at "+r.available_ms+" ms";
+ $("marker").textContent=r.accel.toFixed(2)+" m/s²";
+ $("agreement").textContent=({up:"Upward acceleration supported",down:"Downward acceleration supported",unresolved:"Direction unresolved"})[r.motion]+". Rear "+r.sacrum_smooth.toFixed(1)+", front "+r.front_smooth.toFixed(1)+" m/s²."+(r.raw_only?" Raw spike weakened after smoothing.":"");
+ $("plate").textContent=Math.round(r.force_n)+" N";
+ $("contact").textContent=r.loaded?"The plate measured load at this instant.":"Below 20 N. Contact is unknown.";
+ $("model").textContent=a===null?"Outside comparison":a.toFixed(2)+" m/s²";
+ $("error").textContent=a===null?"Insufficient continuous load or history.":($("lag").checked?"Delayed force. ":"Aligned force. ")+"Absolute difference "+Math.abs(a-r.accel).toFixed(2)+" m/s².";
+}
+function next(predicate){
+ for(let j=1;j<=rows.length;j++){
+  const i=(+slider.value+j)%rows.length;
+  if(predicate(rows[i],i)){slider.value=i;show();return}
+ }
+}
+function select(){
+ rows=data[$("trial").value];slider.max=rows.length-1;
+ slider.value=rows.findIndex(r=>r.model!==null);
+ plot();
+}
+$("next").onclick=()=>next((r,i)=>r.model!==null && (!i||rows[i-1].model===null));
+$("disagree").onclick=()=>next((r,i)=>r.motion==="unresolved" && (!i||rows[i-1].motion!=="unresolved"));
+chart.onclick=e=>{slider.value=Math.max(0,Math.min(rows.length-1,Math.round((e.clientX-chart.getBoundingClientRect().left-46)/(W-58)*(rows.length-1))));show()};
+slider.oninput=show;
+$("trial").onchange=select;
+$("raw").onchange=$("lag").onchange=plot;
+window.addEventListener("resize",plot);
+select();
+</script>
+</html>

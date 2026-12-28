@@ -92,4 +92,4 @@ def fit_gain(acceleration, force):
 def runs(mask):
     """Inclusive frame bounds of each contiguous true interval."""
     changes = np.diff(np.r_[0, mask, 0])
-    return list(zip(np.flatnonzero(changes == 1), np.flatnonzero(changes == -1)))
+    return list(zip(np.flatnonzero(changes == 1), np.flatnonzero(changes == -1) - 1))

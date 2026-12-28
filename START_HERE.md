@@ -2,6 +2,10 @@
 
 ## Current state
 
+**Milestone 10 · Measurement noise, acceleration and force.** The [two-sensor experiment](docs/forces.md) compares optical estimates with measured ground reaction force. On four footfalls in a second run by the same participant, synchronized force gave a mean absolute difference of 2.55 m/s², versus 5.39 for constant acceleration. It overestimated the upward velocity change in all four intervals. The 21-frame optical estimate needs 40 ms of future data. Preserve that latency and the unresolved cases. Both trials are now examined. Independent motion references and additional subjects remain open.
+
+The [reproduction commands](docs/forces.md#reproduce-and-check) build the local viewer and audit all 944 windows. Both demos matched on macOS arm64. With the native binaries built and `REFLECTION_ENGINE` set, 79 Python tests passed without skips, including 8 new tests. All 11 Blood tests passed in development, release and AddressSanitizer runs. Browser controls and rendering were checked locally. Studio and kernel behavior are unchanged.
+
 **Milestone 9 · Learning motion from observations.** The [experiment and local viewer](docs/learning.md) fit a velocity window, damping and neighbor radius on stereo recordings 01–04. The frozen rule reduced 200 ms error from 7.27 to 6.37 mm on recordings 05–08. Changing only the velocity window gave 6.28 mm. Keep that simpler model as a future comparison alongside the frozen fit. All eight recordings were previously examined. Test on fresh sequences with better visibility during close approaches before inferring interaction effects.
 
 On macOS arm64 both demos agreed. With the native binaries built and `REFLECTION_ENGINE` set, 13 replay, 10 Studio, 18 DROID, 10 stereo, 7 world, 6 dynamics and 7 learning tests passed without skips. All 11 Blood tests passed in development, release and AddressSanitizer runs. The [reproduction steps](docs/learning.md#reproduce-and-check) include a real-data replay of 21,602 endpoints. The viewer logic ran in Node with simulated controls. Browser rendering remains unverified.

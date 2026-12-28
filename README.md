@@ -4,6 +4,24 @@
 
 Reflection is an open-source simulation engine in development. **Studio** turns a local video into tables you can query. The **camera experiments** reconstruct motion and learn prediction settings from observations. The **Blood kernel** runs alternative histories of a packing queue and projects the motion of groups of tracked points.
 
+## Did the runner accelerate, or did a marker wobble?
+
+We used [two runs by the same person](https://huggingface.co/datasets/ml303/vector-high-speed-running-motion-force). Cameras tracked three markers on the pelvis. Plates under the track measured how hard the ground pushed up. Reflection estimated acceleration from the markers first, then checked it against the plate readings.
+
+**Tiny position errors can look like huge changes in speed.** We deliberately moved each measured marker up or down by at most half a millimetre. On the faster run, this changed the rear marker's acceleration estimate by 44.39 m/s² using three frames, but only 0.24 m/s² using a curve through 21 frames. Those figures measure sensitivity to added noise.
+
+**Timing mattered.** We calibrated a simple force model on the slower run. On the faster run, we checked 72 overlapping windows across four footfalls.
+
+| How we estimated vertical acceleration | Average difference from the optical estimate |
+| --- | ---: |
+| Use the measured force at the right time | **2.55 m/s²** |
+| Always use the slower run's average | 5.39 m/s² |
+| Use force from 100 milliseconds earlier | 21.19 m/s² |
+
+The force model overestimated the upward change in velocity in all four intervals. Pelvic motion is only an approximation of whole-body motion. When markers disagree or plate coverage is uncertain, Reflection keeps those limits visible.
+
+[Explore both sensor traces, query the evidence and reproduce the results](docs/forces.md).
+
 ## Can Reflection learn how things move?
 
 Imagine measuring a fish's position twice. A tiny error in either measurement can make it look faster or slower than it is. How many recent positions should we use to estimate its motion?
