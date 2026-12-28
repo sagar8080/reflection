@@ -1,0 +1,17 @@
+# Milestone 11 · Hidden force and controlled interventions
+
+Use the [UIUC Propeller Database, Volume 1](https://m-selig.ae.illinois.edu/props/volume-1/propDB-volume-1.html) APC Thin Electric 11-inch series. Freeze this protocol after inspecting the index, methods paper, first two rows of a training tunnel sweep and the first and last rows of a training static sweep. Use every listed static and wind-on sweep for the five designs. Fit only on pitches 5.5, 8 and 10 inches. Freeze parameters before opening outcomes on 7 and 8.5. Withhold complete designs including repeats and both regimes. Never use efficiency, which encodes thrust.
+
+## Three questions
+
+1. **Estimate hidden force** on every wind-on row from the contemporaneous torque-derived power coefficient CP, pitch and RPM. Hide thrust CT and corrected advance ratio J. Compare with a predictor using only pitch and RPM. This is retrospective estimation. The estimator may not see row order or run length as features.
+2. **Change rotation in still air** from near 3000 to near 5000 RPM, holding design fixed. Primary intervention. In each static sweep use the closest recorded setting to each target, within 300 RPM. Compare the two model branches at those exact settings to the recorded pair. Include the physical baseline of scaling the initial measured thrust by the squared speed ratio.
+3. **Change tunnel airflow** at fixed design and run RPM. In each wind-on sweep use the closest recorded J to 0.25 and 0.45 within 0.04. Use the published corrected settings to index observations. UIUC's wall correction depends on measured thrust, so this is a secondary comparison on a corrected response curve, not a blind prediction from tunnel commands. Neither intervention model gets CP, efficiency, CT or post-change measurements as features. Use the lower setting on ties, then original row order. Report unsupported sweeps. Never interpolate missing outcomes.
+
+## Models and scoring
+
+Use ordinary least squares with equal row weight and no tuning. Let x = (pitch in inches − 8)/2, r = (RPM − 4000)/1000. Fit CT separately in each task. The base columns are 1, x, x², r. For force estimation add CP, CP², x CP and r CP. For static comparisons add xr. For tunnel comparisons first add J and J² to the base and then test adding xr, xJ and rJ. Compare the additive and interaction versions and a zero-effect baseline. Retain estimates even if physically implausible. Fit the intervention models independently of the hidden-force model.
+
+Score both levels and paired signed changes. Use T = CT × ρ × (RPM/60)² × D⁴ with D = 0.2794 m and a declared common reference air density ρ = 1.225 kg/m³. These are comparable reference newtons. The actual laboratory density and raw force traces are unavailable in these tables. Report CT error for hidden estimation, absolute errors in reference newtons, effect direction, pooled and per-design results. Preserve all pairs, including misses. Do not count repeats as independent designs. Keep detailed data local, publish aggregate metrics, source hashes, equations, tests, limitations and a replayable local comparison.
+
+Interpret measured contrasts under consistency of apparatus, design and conditions within a sweep. Assignment order is not known to be randomized. Contrasts across designs cannot isolate pitch from other changes in blade geometry. A different setting in a sweep is an experimental comparison, never an observation of both potential outcomes at one instant.
