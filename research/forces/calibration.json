@@ -1,0 +1,12 @@
+{
+  "trial": "run520",
+  "revision": "577d696f0d13f58dc17a103ae7c311fe8c86c85e",
+  "scatter_m": {
+    "sacrum": 6.840105015673235e-05,
+    "front": 3.63712837945223e-05,
+    "front_distance": 0.0001223196194994448
+  },
+  "gain": 0.012796421719674043,
+  "constant_mps2": 12.113176752684105,
+  "windows": 142
+}
