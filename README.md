@@ -4,6 +4,16 @@
 
 Reflection is an open-source simulation engine in development. **Studio** turns a local video into tables you can query. The **camera experiments** reconstruct motion and learn prediction settings from observations. The **Blood kernel** runs alternative histories of a packing queue, projects groups of tracked points and compares interventions using learned rules.
 
+## Can we follow the same point when part of an object disappears?
+
+Imagine covering one end of a T-shaped block with your hand. The center of what you can see moves, even if the block stays still. Reflection now fits the whole T to its visible edges. It can follow both ends of the bar and the tip of the stem as the block slides and turns.
+
+We tested this on [16 new recordings of a robot pushing the block](https://huggingface.co/datasets/movensys/dobot_cr3a_pushT_task). We took the same image twice and hid about 36% of the visible block in one copy. Across 375 comparisons, the point fixed to the block shifted **2.56 mm** on average. The center of the visible pixels shifted **23.36 mm**. This measures sensitivity to hiding pixels. The millimetres depend on camera calibration.
+
+**Where can it go wrong?** With a cover in place for a full second, one accepted estimate shifted by 26.69 mm and turned by 25.78° relative to the original image. The tracker rejected the next frame. We can estimate which edge is closest to the robot, but two ways of mapping the tool to the table often disagree about whether it touches.
+
+[Replay the real footage, hide part of the block and inspect the largest miss](docs/rigid.md).
+
 ## Does watching the robot help predict where the block will go?
 
 Reflection watched [96 real videos of a robot pushing a green block](https://huggingface.co/datasets/movensys/dobot_cr3a_pushT_task). It tracked the red tool and green block from the camera pixels alone. We learned from 64 recordings and tested on 32 others.

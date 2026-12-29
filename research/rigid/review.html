@@ -1,0 +1,144 @@
+<!doctype html>
+<html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Reflection · Rigid motion</title>
+<style>
+*{box-sizing:border-box}body{background:#10181d;color:#e9f0f3;font:15px/1.45 system-ui;margin:auto;max-width:1120px;padding:22px}
+header,nav,section,aside{display:flex;align-items:center;flex-wrap:wrap;gap:10px}header{justify-content:space-between}
+h1{font-size:24px;margin:0}strong{color:#71e5ce}p{color:#c1d0d5;margin:9px 0}
+button,select{font:inherit;color:inherit;border:1px solid #47616b;background:#1c2c34;border-radius:7px;padding:6px 12px;cursor:pointer}
+button:hover,button[aria-pressed=true]{background:#274c54;border-color:#68dbc8}
+#play{background:#71e5ce;color:#10181d;font-weight:bold;min-width:78px}
+nav,aside{margin:14px 0}input{flex:1;min-width:100px;accent-color:#71e5ce}
+output{font-variant-numeric:tabular-nums}main{display:grid;grid-template-columns:1fr 1fr .87fr;gap:14px}
+article{padding:14px;background:#19262d;border-radius:10px}h2{font-size:13px;letter-spacing:.09em;text-transform:uppercase;margin:0 0 10px;color:#a7bec8}
+svg{width:100%;display:block;background:#10181d;border-radius:5px}
+#stats{font-variant-numeric:tabular-nums}#stats div{display:flex;justify-content:space-between;padding:5px 0;gap:6px;border-bottom:1px solid #33444c}
+#stats h2:nth-child(n+2){margin-top:20px}small{display:block;color:#a7bec8;margin-top:10px}#detail{border-left:3px solid #71e5ce;padding-left:12px}
+@media(max-width:900px){main{grid-template-columns:1fr 1fr}#stats{grid-column:1/-1}}@media(max-width:540px){main{grid-template-columns:1fr}body{padding:12px}}
+</style>
+<header><h1><strong>Reflection</strong> / Rigid motion</h1><label>Recording <select id="clip"></select></label></header>
+<nav><button id="play">Play</button><button id="prev" aria-label="Previous frame">−</button><button id="next" aria-label="Next frame">+</button>
+<input id="seek" aria-label="Frame" type="range" min="0"><output id="clock"></output></nav>
+<main>
+<article><h2>Overhead camera</h2><svg id="camera" viewBox="0 0 256 256"></svg>
+<small>White marks the fixed origin. Pink and gold follow the bar ends. Blue follows the stem. The orange ring marks the visible center.</small></article>
+<article><h2>Table plane · 50 mm grid</h2><svg id="sheet" viewBox="-230 -230 460 460"></svg>
+<small>Red shows the tool disk. The dashed circle uses the block’s camera mapping instead. The arrow marks the nearest boundary and its outward direction.</small></article>
+<article id="stats"></article>
+</main>
+<aside><button id="cover">Hide part of block</button><button id="jump">Next mask</button>
+<button id="worst">Worst sustained mask</button><button id="log" aria-pressed="false">Show logged outline</button>
+<button id="miss">Lost pose</button><button id="error">Largest angle mismatch</button><button id="conflict">Gap disagreement</button></aside>
+<p id="detail"></p>
+<small>Movensys · Dobot CR3A Push-T · 10 frames/s · Angles measured from the table’s +X axis. All distances depend on calibration. A negative gap means the shapes overlap in the model. Physical contact is unverified.</small>
+<script>
+const data=__DATA__, $=id=>document.getElementById(id), clips=data.clips;
+for(const i in clips) $('clip').add(new Option(i,i));
+let t=40, timer=null, mask=false, log=false, trialStart=null;
+const current=()=>clips[$('clip').value], fmt=(v,u=' mm')=>v==null?'—':v.toFixed(1)+u;
+const degrees=a=>a==null?null:a*180/Math.PI;
+function pixel([x,y]){
+  const [a,b,w]=data.inverse.map(r=>r[0]*x+r[1]*y+r[2]);
+  return [a/w+.5,b/w+.5];
+}
+function circle([x,y],r,color,style=''){
+  return '<circle cx="'+x+'" cy="'+y+'" r="'+r+'" fill="'+color+'" '+style+'/>';
+}
+function line(a,b,color){
+  return '<path d="M'+a+' L'+b+'" stroke="'+color+'" stroke-width="2"/>';
+}
+function body(row,prefix,map,scale,ghost=false){
+  const x=row[prefix+'x'], y=row[prefix+'y'], a=row[prefix+'yaw'];
+  if(x==null) return '';
+  const c=Math.cos(a), s=Math.sin(a);
+  const point=([u,v])=>map([x+c*u-s*v,y+s*u+c*v]);
+  const path='<polygon points="'+data.polygon.map(point).join(' ')+'" fill="none" stroke-width="'+scale+'" ';
+  if(ghost) return path+'stroke="#f2d6ff" stroke-dasharray="'+4*scale+' '+2*scale+'"/>';
+  const dot=(pos,color)=>circle(pos,2.4*scale,color,'stroke="#10181d" stroke-width="'+scale*.65+'"');
+  return path+'stroke="#71ffdc"/>'+dot(point([0,0]),'white')+
+    data.anchors.map((p,i)=>dot(point(p),['#ff93db','#ffda62','#51b9ff'][i])).join('');
+}
+function draw(){
+  const list=current(), r=list[t];
+  const trial=trialStart===r.trial?.start?r.trial:null;
+  const {side,cut}=trial??r;
+  $('seek').max=list.length-1; $('seek').value=t;
+  $('clock').textContent=(t/10).toFixed(1)+' s · frame '+t+' / '+(list.length-1);
+  $('cover').textContent=mask||trial?'Restore image':'Hide part of block';
+  $('cover').setAttribute('aria-pressed',Boolean(mask||trial));
+  $('log').setAttribute('aria-pressed',log);
+  let camera='<image width="256" height="256" href="frames/'+$('clip').value+'/'+t+'.jpg"/>';
+  if(mask||trial){
+    const [x,y,w,h]={left:[0,0,cut+1,256], right:[cut,0,256,256],top:[0,0,256,cut+1],bottom:[0,cut,256,256]}[side];
+    camera+='<rect x="'+x+'" y="'+y+'" width="'+w+'" height="'+h+'" fill="#293945"/>';
+  }
+  const prefix=mask?'covered_':'';
+  if(log) camera+=body(r,'ref_',pixel,1,true);
+  camera+=body(trial??r,prefix,pixel,1.1);
+  if(!trial&&r[prefix+'centroid_x']!=null) camera+=circle(pixel([r[prefix+'centroid_x'],r[prefix+'centroid_y']]),4,'none','stroke="#ff903f" stroke-width="1.4"');
+  $('camera').innerHTML=camera;
+
+  // Follow the unmasked origin, keeping table axes fixed. Fit distant tools in view.
+  const x=r.x??r.tool_x??0,y=r.y??r.tool_y??0;
+  const span=Math.max(180, Math.abs((r.tool_x??x)-x)+25,Math.abs((r.tool_y??y)-y)+25,
+    Math.abs((r.shared_x??x)-x)+25,Math.abs((r.shared_y??y)-y)+25);
+  $('sheet').setAttribute('viewBox',[-span,-span,2*span,2*span].join(' '));
+  const top=([u,v])=>[u-x,y-v];
+  let sheet='<defs><pattern id="grid" width="50" height="50" x="'+(-x)+'" y="'+y+'" patternUnits="userSpaceOnUse"><path d="M 50 0 H 0 V 50" fill="none" stroke="#30434d"/></pattern></defs><rect x="-600" y="-600" width="1200" height="1200" fill="url(#grid)"/>';
+  if(log) sheet+=body(r,'ref_',top,2,true);
+  sheet+=body(r,'',top,2.5);
+  if(r.tool_x!=null) sheet+=circle(top([r.tool_x,r.tool_y]),data.radius,'#ec6559aa','stroke="#ff8379" stroke-width="2"');
+  if(r.shared_x!=null) sheet+=circle(top([r.shared_x,r.shared_y]),data.radius,'none','stroke="#ffbdb2" stroke-width="2" stroke-dasharray="5 4"');
+  if(r.edge){
+    const a=top([r.contact_x,r.contact_y]), n=[r.nx,-r.ny];
+    const offset=(u,v)=>[a[0]+u*n[0]-v*n[1],a[1]+u*n[1]+v*n[0]];
+    sheet+=circle(a,4,'white')+line(a,offset(30,0),'white')+line(offset(30,0),offset(22,5),'white')+line(offset(30,0),offset(22,-5),'white');
+  }
+  $('sheet').innerHTML=sheet;
+  const stat=(k,v)=>'<div>'+k+'<b>'+v+'</b></div>';
+  $('stats').innerHTML='<h2>Original frame</h2>'+stat('Pose',r.status)+stat('Orientation',fmt(degrees(r.yaw),'°'))+
+    stat('Turn rate',fmt(degrees(r.omega),'°/s'))+stat('Angle vs log',fmt(r.yaw_error,'°'))+
+    '<h2>Projected geometry</h2>'+stat('Closest edge',r.edge?r.edge.replaceAll('_',' ')+(r.tied?' *':''):'—')+
+    stat('Tool map gap',fmt(r.clearance))+stat('Shared map gap',fmt(r.shared_gap))+
+    '<p>'+(r.tied?'* Multiple nearest edges. ':'')+(r.clearance==null?'Geometry unavailable.':(r.clearance>0)!=(r.shared_gap>0)?'The maps disagree on overlap.':'Contact unverified.')+'</p>';
+  $('detail').textContent=(trial?'Fixed mask · '+(t-trialStart+1)+'/10 · '+trial.status+'. Shift from original '+fmt(trial.shift)+' and '+fmt(trial.yaw_shift,'°')+'. Step through this second with − and +. The table shows the original fit.':
+    mask?'Camera only · '+fmt(100*(1-r.covered_area/r.area),'%')+' hidden from '+r.side+
+    '. Fit '+r.covered_status+'. Origin shift '+fmt(r.rigid_shift)+'. Visible center shift '+fmt(r.centroid_shift)+'. The table and numbers retain the original frame.':
+    'Hide part of the block to repeat the fit at the next sampled frame. The same motion history feeds both fits.')+
+    (log?' The lilac outline uses the recorded pose.':'');
+}
+function pause(){clearInterval(timer); timer=null; $('play').textContent='Play'}
+function move(i){
+  pause();mask=false;t=Math.max(0,Math.min(i,current().length-1));
+  if(current()[t].trial?.start!==trialStart)trialStart=null;
+  draw();
+}
+$('play').onclick=()=>{
+  if(timer) return pause();
+  mask=false; if(trialStart!=null)t=trialStart;else if(t===current().length-1)t=0;
+  draw();$('play').textContent='Pause';
+  timer=setInterval(()=>{if(t===current().length-1||(trialStart!=null&&t===trialStart+9))return pause(); t++;draw()},100);
+};
+$('clip').onchange=()=>{trialStart=null;move(0)};$('seek').oninput=e=>move(+e.target.value);
+$('prev').onclick=()=>move(t-1);$('next').onclick=()=>move(t+1);
+function challenge(next){
+  pause();trialStart=null; const rows=current();
+  do{if(next)t=(t+1)%rows.length;next=true}while(!rows[t].side);
+  mask=true;draw();
+}
+$('jump').onclick=()=>challenge(true);
+$('cover').onclick=()=>{
+  if(mask||trialStart!=null){trialStart=null;move(t)}else challenge(false);
+};
+$('log').onclick=()=>{log=!log;draw()};
+function example(score){
+  let best=-Infinity,id,frame;
+  for(const i in clips) clips[i].forEach((r,j)=>{if(score(r)>best){best=score(r);id=i;frame=j}});
+  trialStart=null;$('clip').value=id;move(frame);
+}
+$('worst').onclick=()=>{example(r=>r.trial?.shift??-1);trialStart=current()[t].trial.start;draw()};
+$('miss').onclick=()=>example(r=>r.x==null?1:0);
+$('error').onclick=()=>{log=true;example(r=>r.yaw_error??0)};
+$('conflict').onclick=()=>example(r=>(r.clearance>0)!=(r.shared_gap>0)?Math.abs(r.clearance-r.shared_gap):0);
+draw();
+</script></html>

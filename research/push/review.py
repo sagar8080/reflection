@@ -10,8 +10,8 @@ from research.push.evaluate import frozen
 from research.push.model import METHODS
 
 
-def stills(episode):
-    dest = OUT / "frames" / str(episode)
+def stills(episode, root=OUT):
+    dest = root / "frames" / str(episode)
     dest.mkdir(parents=True, exist_ok=True)
     encoder = av.CodecContext.create("mjpeg", "w")
     encoder.width = encoder.height = 256

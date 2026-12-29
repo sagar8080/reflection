@@ -1,0 +1,16 @@
+SELECT coalesce(episode::VARCHAR, 'all') AS clip, count(*) AS frames,
+       countif(repeated) AS repeated_logs, count(x) AS tracked,
+       countif(status='missing') AS missing, countif(status='poor_fit') AS poor_fit,
+       countif(x IS NOT NULL AND centroid_x IS NOT NULL) AS matched,
+       round(avg(position_error) FILTER (centroid_x IS NOT NULL),4) AS origin_mm,
+       round(avg(centroid_error) FILTER (x IS NOT NULL),4) AS centroid_mm,
+       round(avg(yaw_error),4) AS yaw_deg, round(avg(stem_error),4) AS stem_mm,
+       count(rotation_error) AS turns, round(avg(rotation_error),4) AS turn_error_deg,
+       round(avg(tool_error),4) AS tool_mm, round(avg(gap_error),4) AS clearance_mm,
+       countif(clearance < -10) AS deep_overlap,
+       countif(abs(clearance) <= 10) AS near_boundary,
+       countif(clearance > 10) AS separated,
+       countif(ref_gap < -10 AND clearance IS NOT NULL) AS log_deep_overlap,
+       countif(shared_gap < -10) AS shared_deep_overlap,
+       countif((shared_gap > 0) <> (clearance > 0)) AS changed_sign
+FROM errors GROUP BY GROUPING SETS ((episode),()) ORDER BY episode NULLS LAST;
