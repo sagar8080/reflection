@@ -19,10 +19,15 @@ def pixels(mask, minimum):
     return np.nonzero(keep[regions])
 
 
-def detect(rgb):
+def masks(rgb):
     r, g, b = rgb.astype(np.int16).transpose(2, 0, 1)
     by, bx = pixels((g > 50) & (g-r > 29) & (g-b > 10), 50)
     ry, rx = pixels((r > 72) & (r-g > 36) & (r-b > 25), 80)
+    return (by, bx), (ry, rx)
+
+
+def detect(rgb):
+    (by, bx), (ry, rx) = masks(rgb)
     block = len(bx) >= 450
     tip = len(rx) >= 100
     x = float(bx.mean()) if block else np.nan

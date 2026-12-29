@@ -1,0 +1,125 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Reflection · Video interactions</title>
+<style>
+:root{color-scheme:dark;--mint:#7cf2d1;--amber:#ffd088;--quiet:#b2c8d2;--edge:#304754;background:#09151d;color:#f1f8fc;font:15px system-ui}
+body{max-width:1030px;margin:auto;padding:22px 4vw 45px;font-variant-numeric:tabular-nums}
+header,nav,.line{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
+header{color:var(--mint);font-weight:650}h1{letter-spacing:-.04em;font-size:clamp(24px,3vw,34px);margin:16px 0 4px}
+h2{font-size:17px;margin:0 0 8px}p,small,label{color:var(--quiet);line-height:1.5}p{margin:5px 0 14px}
+nav{justify-content:flex-start}
+button,select{background:#19303d;color:inherit;font:inherit;padding:7px 10px;cursor:pointer;border:1px solid var(--edge);border-radius:7px}
+button:hover,select:hover{border-color:var(--mint)}#play{background:var(--mint);color:#0c2827;font-weight:650}
+input{accent-color:var(--mint);cursor:pointer;vertical-align:middle}input[type=range]{display:block;width:100%;margin:10px 0}
+main{display:grid;grid-template-columns:1fr 1.03fr;gap:15px;margin:16px 0}section,aside{background:#10232e;border-radius:14px;border:1px solid var(--edge);padding:16px;min-width:0}
+#stage{position:relative;max-width:400px;margin:10px auto;aspect-ratio:1;background:#09151d}
+#stage img,#stage svg{position:absolute;inset:0;width:100%;height:100%;border-radius:8px}
+#detail{display:block;width:100%;height:168px;background:#09151d;border-radius:8px;margin-bottom:12px}
+table{width:100%;border-collapse:collapse;font-size:14px}td,th{padding:6px;text-align:left;border-bottom:1px solid var(--edge)}
+th{color:var(--quiet);font-weight:500}td:last-child,th:last-child{text-align:right}#difference{font-weight:650;margin:11px 0 6px}
+#source{font-size:13px;color:var(--quiet)}#legend{font-size:13px;margin:6px 0 10px}
+@media(max-width:720px){main{grid-template-columns:1fr}body{padding:12px}section,aside{padding:12px}}
+</style>
+<header>Reflection<span>12 &nbsp; / &nbsp; Video interactions</span></header>
+<h1>Where will the green block move?</h1>
+<p>Replay a real push. Predictions use only the video up to the selected frame. The white cross marks the later visible center of the block.</p>
+<nav>
+<label>Clip <select id="episode"></select></label>
+<label>Look ahead <select id="horizon"><option value="3">0.3 s</option><option value="6" selected>0.6 s</option><option value="10">1.0 s</option></select></label>
+<button id="helped">History helped</button><button id="hurt">History hurt</button><button id="miss">Largest miss</button>
+</nav>
+<main>
+<section>
+<div class="line"><strong id="now"></strong><label><input type="checkbox" id="overlay" checked> Show tracking</label></div>
+<div id="stage"><img id="view" alt="Decoded camera frame of the robot and block"><svg id="paths" viewBox="0 0 256 256"></svg></div>
+<div class="line"><button id="play">Replay push</button><button id="start">At prediction</button><button id="end">At outcome</button></div>
+<input id="scrub" type="range" min="-10" max="6" value="0" aria-label="Replay time relative to prediction">
+<small>White trail · block center &nbsp; / &nbsp; Red ring · pusher tip</small>
+</section>
+<aside>
+<div class="line"><h2>Forecast origin</h2><b id="when"></b></div>
+<input type="range" id="origin" min="0" value="0" aria-label="Select forecast origin">
+<p id="legend"><span style="color:var(--amber)">● Block alone</span> &nbsp; <span style="color:var(--mint)">● Interaction history</span> &nbsp; + Observed</p>
+<svg id="detail" viewBox="0 0 400 168" role="img" aria-label="Magnified predicted and measured displacements"></svg>
+<table><thead><tr><th>Information available</th><th>Miss</th></tr></thead><tbody id="errors"></tbody></table>
+<div id="difference"></div><small id="area"></small>
+</aside>
+</main>
+<p>The tracker measures the visible green pixels. A red tool covering part of the block can move this center even if the block stays still. The example buttons select extremes after scoring.</p>
+<div id="source"></div>
+<script>
+const clips=__DATA__;
+const $=id=>document.getElementById(id),select=$("episode"),horizon=$("horizon"),origin=$("origin"),scrub=$("scrub");
+const mint="#7cf2d1",gold="#ffd088";
+let clip,items,item,target,base,timer;
+for(const id of Object.keys(clips))select.add(new Option(id,id));
+const line=(a,b,color,width=1)=>'<line x1="'+a[0]+'" y1="'+a[1]+'" x2="'+b[0]+'" y2="'+b[1]+'" stroke="'+color+'" stroke-width="'+width+'"/>';
+const ring=(a,color,r)=>'<circle cx="'+a[0]+'" cy="'+a[1]+'" r="'+r+'" stroke="#13202d" stroke-width="1.4" fill="'+color+'"/>';
+const cross=([x,y],r)=>["#09151d","white"].map((c,i)=>line([x-r,y],[x+r,y],c,3.5-i*2)+line([x,y-r],[x,y+r],c,3.5-i*2)).join("");
+function stop(){clearInterval(timer);timer=null;$("play").textContent="Replay push"}
+function frame(){
+ const i=item.origin+Number(scrub.value),p=clip.points[i];
+ $("view").src="frames/"+select.value+"/"+i+".jpg";
+ $("now").textContent=(i/10).toFixed(1)+" s · Frame "+i;
+ let svg="";
+ for(let k=item.origin-9;k<=i;k++){
+  const a=clip.points[k-1],b=clip.points[k];
+  if(a[0]!==null&&b[0]!==null)svg+=line(a,b,"#172534",2)+line(a,b,"white",1);
+ }
+ if(p[2]!==null)svg+='<circle cx="'+p[2]+'" cy="'+p[3]+'" r="6" fill="none" stroke="white" stroke-width="2.4"/><circle cx="'+p[2]+'" cy="'+p[3]+'" r="6" fill="none" stroke="#bd2438" stroke-width="1.4"/>';
+ if(p[0]!==null)svg+=cross(p,4);
+ if(+scrub.value>=0)svg+=ring(item.block,gold,2.6)+ring(item.history,mint,2.1);
+ $("paths").innerHTML=$("overlay").checked?svg:"";
+}
+function update(){
+ stop();item=items[+origin.value];base=clip.points[item.origin];target=clip.points[item.origin+Number(horizon.value)];
+ scrub.max=horizon.value;scrub.value=0;
+ $("when").textContent="Frame "+item.origin+" → "+(item.origin+Number(horizon.value));
+ const span=Math.max(5,...[item.block,item.history,target].map(p=>Math.hypot(p[0]-base[0],p[1]-base[1])));
+ const point=p=>[200+(p[0]-base[0])*68/span,84+(p[1]-base[1])*68/span];
+ const o=point(base),b=point(item.block),a=point(item.history),t=point(target);
+ $("detail").innerHTML='<path d="M0 84H400 M200 0V168" stroke="#25404d"/>'+line(o,t,"white",1)+line(o,b,gold,2)+line(o,a,mint,2)+ring(o,"#94a8ba",4)+ring(b,gold,6)+ring(a,mint,5)+cross(t,8)+line([16,149],[84,149],"#b2c8d2",2)+'<text x="16" y="141" font-size="12" fill="#b2c8d2">'+span.toFixed(1)+' px</text>';
+ $("errors").innerHTML=[["hold","Hold position"],["block","Block alone"],["current","Current interaction"],["history","Interaction history"],["stale","Interaction delayed by 0.5 s"]].map(([key,text])=>'<tr style="color:'+(key==="history"?mint:key==="block"?gold:"inherit")+'"><td>'+text+'</td><td>'+item[key][2].toFixed(2)+' px</td></tr>').join("");
+ const delta=item.block[2]-item.history[2];
+ $("difference").textContent="History "+(delta>0?"reduced":"increased")+" the miss by "+Math.abs(delta).toFixed(2)+" px vs. block alone.";
+ $("area").textContent="Visible green area "+base[4]+" → "+target[4]+" px². "+(item.stable?"Stayed within 10% during the check.":"Changed by more than 10% or tracking was lost during the check.");
+ $("source").textContent="Movensys Dobot CR3A · file-"+select.value+".mp4 · 10 fps · Target time "+((item.origin+Number(horizon.value))/10).toFixed(1)+" s";
+ frame();
+}
+function load(at=0){
+ clip=clips[select.value];items=clip.predictions[horizon.value];
+ origin.max=items.length-1;origin.value=at;update();
+}
+function example(kind){
+ let best=-Infinity,chosen;
+ for(const [id,c] of Object.entries(clips)){
+  c.predictions[horizon.value].forEach((r,index)=>{
+   const gain=r.block[2]-r.history[2];
+   if(kind==="helped"&&!(r.stable&&r.onset))return;
+   const value=kind==="helped"?gain:kind==="hurt"?-gain:r.history[2];
+   if(value>best){best=value;chosen=[id,index]}
+  });
+ }
+ if(chosen){select.value=chosen[0];load(chosen[1])}
+}
+for(const k of ["helped","hurt","miss"])$(k).onclick=()=>example(k);
+select.onchange=()=>load();
+horizon.onchange=()=>{
+ const t=item.origin;const next=clip.predictions[horizon.value];
+ load(next.reduce((k,p,i)=>Math.abs(p.origin-t)<Math.abs(next[k].origin-t)?i:k,0));
+};
+origin.oninput=update;
+scrub.oninput=()=>{stop();frame()};
+$("overlay").onchange=frame;
+$("start").onclick=()=>{stop();scrub.value=0;frame()};
+$("end").onclick=()=>{stop();scrub.value=horizon.value;frame()};
+$("play").onclick=()=>{
+ if(timer){stop();return}
+ scrub.value=-10;frame();$("play").textContent="Pause";
+ timer=setInterval(()=>{scrub.value=+scrub.value+1;frame();if(scrub.value===horizon.value)stop()},100);
+};
+example("helped");
+</script>
+</html>

@@ -4,6 +4,22 @@
 
 Reflection is an open-source simulation engine in development. **Studio** turns a local video into tables you can query. The **camera experiments** reconstruct motion and learn prediction settings from observations. The **Blood kernel** runs alternative histories of a packing queue, projects groups of tracked points and compares interventions using learned rules.
 
+## Does watching the robot help predict where the block will go?
+
+Reflection watched [96 real videos of a robot pushing a green block](https://huggingface.co/datasets/movensys/dobot_cr3a_pushT_task). It tracked the red tool and green block from the camera pixels alone. We learned from 64 recordings and tested on 32 others.
+
+**Watching the tool helped most when looking a second ahead.** The table shows how far each prediction landed from the center of the visible green pixels. The frames are 256 pixels wide. Smaller errors are better.
+
+| What Reflection watched | 0.3 seconds ahead | 0.6 seconds ahead | 1 second ahead |
+| --- | ---: | ---: | ---: |
+| Block movement alone | 1.51 px | 2.95 px | 4.69 px |
+| Also the tool's latest movement and position relative to the block | 1.51 px | 2.84 px | 4.32 px |
+| Also the last half-second of interaction | 1.52 px | 2.84 px | 4.29 px |
+
+There’s a catch. The tool sometimes hides part of the block. That alone can shift the visible center. When the green area stayed roughly constant, the block-only model did better at 0.6 seconds. We still need an independent way to measure the block's physical position.
+
+[Replay real pushes with tracking overlays, examine misses and run the SQL](docs/video-interactions.md).
+
 ## What if the same propeller spun faster?
 
 Researchers at the University of Illinois [tested propellers at different speeds](https://m-selig.ae.illinois.edu/props/volume-1/propDB-volume-1.html). Reflection learned from three designs. We kept two other designs out of training, predicted the change in thrust, then checked what the researchers recorded in still air.
