@@ -12,7 +12,7 @@ After the [local build](#reproduce-and-check), open `runs/rigid/review.html` in 
 
 ## What the observations support
 
-We used Mohsin Ali / Movensys [Dobot CR3A Push-T](https://huggingface.co/datasets/movensys/dobot_cr3a_pushT_task), [pinned revision](https://huggingface.co/datasets/movensys/dobot_cr3a_pushT_task/tree/bd06ff288b3a66a0cfeac96e144c2c637bdbbbfb), Apache-2.0. Each movie shows one green T and one red tool at 256 × 256 pixels and 10 Hz. [Milestone 12](video-interactions.md) used the visible green center. It could appear to move if the tool covered one side.
+We used Mohsin Ali / Movensys [Dobot CR3A Push-T](https://huggingface.co/datasets/movensys/dobot_cr3a_pushT_task), [pinned revision](https://huggingface.co/datasets/movensys/dobot_cr3a_pushT_task/tree/bd06ff288b3a66a0cfeac96e144c2c637bdbbbfb), Apache-2.0. The [README screenshot](screenshots/rigid-motion.jpg) shows recording 64, frame 40 with Reflection’s tracking overlays. Each movie shows one green T and one red tool at 256 × 256 pixels and 10 Hz. [Milestone 12](video-interactions.md) used the visible green center. It could appear to move if the tool covered one side.
 
 We used previously examined recordings 000–011 for calibration. We committed the [protocol](../research/rigid/PROTOCOL.md) and [tracker](../research/rigid/track.py) before opening 064–079. The tracker runs on the test videos alone. Scoring then joins the published `block_pose` and `observation.state` at the original frame index, converting metres to millimetres. Each row keeps episode, frame, time in ms, source revision, video digest and calibration digest. The [file manifest](../research/rigid/files.sha256) and earlier [video manifest](../research/push/videos.sha256) pin inputs.
 

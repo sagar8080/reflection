@@ -60,6 +60,12 @@ With `REFLECTION_ENGINE="$PWD/kernel/build/packing"` exported, 13 Python replay 
 
 Keep Blood experimental behind the process boundary. No kernel performance or Rust comparison has been run. Read [AGENTS.md](AGENTS.md), [vision](docs/vision.md) and [contract](docs/contract.md) before extending the experiment.
 
+### Visual README verification
+
+The [walkthroughs](docs/walkthroughs.md) retain the longer examples. The README shows Studio’s built-in sample, the rigid viewer on recording 64 at frame 40 and the intervention viewer with observations revealed. We checked the rendered page, both Studio queries and the local links. No new recordings were opened.
+
+On macOS arm64 with Python 3.13.5 and Blood 0.0.23, set `REFLECTION_ENGINE="$PWD/kernel/build/packing"` in the environment. Both `python3 tools/demo.py` and `python3 tools/demo.py --engine "$REFLECTION_ENGINE"` reported 59 and 22 seconds of waiting. `python3 -m unittest discover -s tests -v` and `python3 -m unittest discover -s studio -v` passed all 23 tests without skips. This documentation change reused the existing research reports.
+
 ## Milestone 1 · Completed experiment
 
 1. Run the baseline. Inspect the fixture, contract and expected events. Record the host OS, architecture and tool versions. Check for a Blood installation. Consult [the correct repository](https://github.com/anomalyco/blood) and [official releases](https://github.com/anomalyco/blood/releases) for the selected version. Use a project-local toolchain when necessary and permitted. Keep user-wide settings intact. Pin the version that actually works.
