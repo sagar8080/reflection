@@ -44,11 +44,15 @@ def prepare(split, fetch=False, video_only=False):
 
 def reference(episode):
     """Values in mm and radians. Never used as inputs to the video tracker."""
+    return read_reference(files(episode)[1][0], episode)
+
+
+def read_reference(path, episode):
     with duckdb.connect() as db:
         rows = db.execute("""
             SELECT episode_index, frame_index, "timestamp", block_pose, "observation.state"
             FROM read_parquet(?) ORDER BY frame_index
-        """, [str(files(episode)[1][0])]).fetchall()
+        """, [str(path)]).fetchall()
     result = []
     for i, (seq, frame, time, pose, tip) in enumerate(rows):
         if seq != episode or frame != i or abs(time - i/10) > 1e-5:
