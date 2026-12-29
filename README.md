@@ -4,6 +4,22 @@
 
 Reflection is an open-source simulation engine in development. **Studio** turns a local video into tables you can query. The **camera experiments** reconstruct motion and learn prediction settings from observations. The **Blood kernel** runs alternative histories of a packing queue, projects groups of tracked points and compares interventions using learned rules.
 
+## Did the robot forecast hold up on new videos?
+
+**We found no reason to keep the more complicated forecast.** We froze the rules before opening 40 more [robot pushing videos](https://huggingface.co/datasets/movensys/dobot_cr3a_pushT_task). Reflection predicted where the visible center of the block would be 0.6 seconds later. We scored 7,939 predictions and gave every recording equal weight.
+
+| What the forecast used | Average miss |
+| --- | ---: |
+| The block’s recent movement | **2.533 pixels** |
+| Also the tool’s latest movement and position | 2.599 pixels |
+| Also the last half-second of interaction | 2.601 pixels |
+
+We had required the extra history to save at least 0.10 pixel over the latest tool reading. It added 0.002 pixel on average. The formal result is **inconclusive** because two test clips shared short stretches of the same rounded positions. Their precise measurements differed. We kept both clips and the original rule.
+
+**The camera matters.** On [30 recordings from another robot](https://huggingface.co/datasets/LeWAM/lewam_eval_pusht_diffusion_wide), the green-block detector fired just four times in 12,900 sampled frames. It never saw enough consecutive frames to issue a forecast. The color rules depend on the original setup.
+
+[Compare the flagged clips side by side, inspect missed predictions and reproduce the checks](docs/validation.md).
+
 ## Can we follow the same point when part of an object disappears?
 
 Imagine covering one end of a T-shaped block with your hand. The center of what you can see moves, even if the block stays still. Reflection now fits the whole T to its visible edges. It can follow both ends of the bar and the tip of the stem as the block slides and turns.
@@ -18,7 +34,7 @@ We tested this on [16 new recordings of a robot pushing the block](https://huggi
 
 Reflection watched [96 real videos of a robot pushing a green block](https://huggingface.co/datasets/movensys/dobot_cr3a_pushT_task). It tracked the red tool and green block from the camera pixels alone. We learned from 64 recordings and tested on 32 others.
 
-**Watching the tool helped most when looking a second ahead.** The table shows how far each prediction landed from the center of the visible green pixels. The frames are 256 pixels wide. Smaller errors are better.
+**In this earlier test, watching the tool helped most when looking a second ahead.** The [dataset description](https://huggingface.co/datasets/movensys/dobot_cr3a_pushT_task#success-labels-and-known-caveats) reports that 30 of those 32 test recordings started near the goal. The table pools all forecasts, so longer recordings count more. The later 600 ms comparison above gave each clip equal weight. Smaller errors are better.
 
 | What Reflection watched | 0.3 seconds ahead | 0.6 seconds ahead | 1 second ahead |
 | --- | ---: | ---: | ---: |

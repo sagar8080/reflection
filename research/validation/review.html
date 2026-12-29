@@ -1,0 +1,110 @@
+<!doctype html>
+<html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Reflection · Forecast review</title>
+<style>
+*{box-sizing:border-box}body{font:15px/1.5 system-ui;background:#10181d;color:#ecf1f2;max-width:1110px;padding:20px;margin:auto}
+header,nav,footer{display:flex;gap:10px;align-items:center;flex-wrap:wrap}header{justify-content:space-between}
+h1{font-size:23px;margin:0}strong,#play{color:#72e3ce}p{margin:10px 0;color:#c3d5df}
+button,select{font:inherit;background:#1c2d35;border:1px solid #48616a;border-radius:6px;padding:5px 10px;color:inherit;cursor:pointer}
+button:hover{background:#28424c}#play{min-width:76px}nav,footer{margin:15px 0}
+input{flex:1;min-width:120px;accent-color:#72e3ce}main{display:grid;grid-template-columns:1fr 1fr .9fr;gap:13px}
+article{background:#19262e;padding:12px;border-radius:9px}h2{font-size:13px;font-weight:600;color:#bfd3df;letter-spacing:.07em;text-transform:uppercase;margin:0 0 10px}
+svg{display:block;background:#10181d;width:100%;border-radius:5px}small{display:block;color:#bbccd7;margin-top:8px}
+table{width:100%;text-align:right;font-variant-numeric:tabular-nums;border-collapse:collapse}th,td{font-weight:500;padding:7px 0;border-bottom:1px solid #334951}
+td:first-child,th:first-child{text-align:left}#result{text-transform:uppercase;font-size:12px;letter-spacing:.09em;color:#ffcd81;border:1px solid #835e39;padding:5px 10px;border-radius:6px}
+#note{border-left:3px solid #72e3ce;padding-left:12px}output{font-variant-numeric:tabular-nums}
+@media(max-width:900px){main{grid-template-columns:1fr 1fr}article:last-child{grid-column:1/-1}}
+@media(max-width:530px){main{grid-template-columns:1fr}body{padding:12px}}
+</style>
+<header><h1><strong>Reflection</strong> / Forecast review</h1><span id="result"></span></header>
+<p id="summary"></p>
+<nav><label>Clip <select id="clip"></select></label><button id="play">Play</button>
+<button id="prev" aria-label="Previous frame">−</button><button id="next" aria-label="Next frame">+</button>
+<input type="range" id="seek" aria-label="Frame" min="0"><output id="clock"></output></nav>
+<main>
+<article><h2 id="left"></h2><svg id="a" viewBox="0 0 256 256"></svg><small id="legendA"></small></article>
+<article><h2 id="right"></h2><svg id="b" viewBox="0 0 256 256"></svg><small id="legendB"></small></article>
+<article><h2 id="heading"></h2><div id="stats"></div></article>
+</main>
+<footer><button id="win">Largest history win</button><button id="loss">Largest history loss</button>
+<button id="gap">Missing input</button><button id="match">Compare flagged clips</button>
+<button id="pose">Largest pose mismatch</button><button id="back">Forecast view</button></footer>
+<p id="note"></p>
+<small>Movensys Dobot CR3A Push-T · Original data at 10 Hz · Each clip has equal weight in the headline result. Overlapping frames are correlated.</small>
+<script>
+const {clips,scores,verdict:v,match:m}=__DATA__, $=id=>document.getElementById(id);
+for(const i in clips)$('clip').add(new Option(i,i));
+const names=['block','current','history'], labels=['Block alone','Latest tool','History'], colors=['#85caff','#ffd463','#f198ff'];
+const fmt=x=>x==null?'—':x.toFixed(2);
+$('result').textContent='Blind test · '+v.decision;
+$('summary').textContent='History had to improve error by 0.10 px over the latest tool reading. It '+(v.gain_px>0?'saved ':'added ')+Math.abs(v.gain_px).toFixed(4)+' px on average. '+v.repeated_paths+' rounded paths triggered the independence check.';
+let t=10,timer=null,mode='forecast';
+const id=()=>$('clip').value;
+function point(x,y,c,r=3){
+  if(x==null)return '';
+  return '<circle cx="'+(x+.5)+'" cy="'+(y+.5)+'" r="'+r+'" stroke="#102027" stroke-width="2.5" fill="none"/><circle cx="'+(x+.5)+'" cy="'+(y+.5)+'" r="'+r+'" fill="none" stroke="'+c+'" stroke-width="1.4"/>';
+}
+const image=(i,f)=>'<image width="256" height="256" href="frames/'+i+'/'+f+'.jpg"/>';
+const markers=r=>point(r.x,r.y,'white')+point(r.px,r.py,'#72e3ce');
+const error=(r,q,k)=>r.eligibility==='scored'?Math.hypot(r.x+r[k+'_dx']-q.x,r.y+r[k+'_dy']-q.y):null;
+function draw(){
+  const pair=mode==='match',pose=mode==='pose',i=id(),f=pair?+m.start+t:t,r=clips[i][f];
+  const j=pair?m.other:i,g=pair?+m.other_start+t:pose?t:t+6,q=clips[j][g];
+  $('seek').max=pair?9:clips[i].length-1;$('seek').value=t;
+  $('clock').textContent=(f/10).toFixed(1)+' s · frame '+f;
+  $('left').textContent='Clip '+i+' · frame '+f;
+  $('right').textContent=pair?'Clip '+j+' · frame '+g:pose?'Same frame · log overlay':q?'600 ms later · frame '+g:'Recording ended';
+  $('a').innerHTML=image(i,f)+markers(r);
+  $('legendA').textContent='White marks the visible center. Mint marks the detected tool.';
+  let b=q?image(j,g):'',info='',note='',legend='';
+  if(pair){
+    b+=markers(q);
+    $('heading').textContent='Rounded positions';
+    info='<table><tr><th>Point</th><th>'+i+'</th><th>'+j+'</th></tr>';
+    const rounded=(r,k)=>[r[k+'x'],r[k+'y']].map(x=>{const l=Math.floor(x);return x-l===.5?(l%2?l+1:l):Math.round(x)}).join(', ');
+    for(const k of ['','p'])info+='<tr><td>'+(k?'Tool':'Block')+'</td><td>'+rounded(r,k)+'</td><td>'+rounded(q,k)+'</td></tr>';
+    info+='</table><p>These two clips share ten rounded positions in a row. The unrounded measurements differ.</p>';
+    legend='The same markers in the second video. Step through the ten flagged frames.';
+    note='Three overlapping windows triggered the frozen rule. This screen alone cannot establish copied footage. Both clips remain in the results.';
+  }else if(pose){
+    b+=point(r.rigid_x,r.rigid_y,'#72e3ce',5)+point(r.log_x,r.log_y,'#ffd463',6);
+    $('heading').textContent='Origin vs recorded pose';
+    info='<strong>'+fmt(r.original_error)+' mm</strong><p>A large disagreement can come from tracking, timing or the recorded pose itself.</p>';
+    legend='Mint shows the fitted origin. Gold shows the logged position projected back into the image.';
+    note='This comparison uses the same instant. It checks reconstruction separately from the forecast.';
+  }else{
+    if(q)b+=point(q.x,q.y,'white',2);
+    $('heading').textContent='Error in pixels';
+    info='<table><tr><th>Input</th><th>Frame</th><th>Clip</th></tr>';
+    names.forEach((k,n)=>{
+      if(r.eligibility==='scored') b+=point(r.x+r[k+'_dx'],r.y+r[k+'_dy'],colors[n],4+n*2);
+      info+='<tr><td style="color:'+colors[n]+'">'+labels[n]+'</td><td>'+fmt(error(r,q,k))+'</td><td>'+fmt(+scores[i][k+'_px'])+'</td></tr>';
+    });
+    info+='</table><p>'+scores[i].n+' paired forecasts in this clip.</p><p>White shows the observed center. Colored rings show each predicted position. Read the center of each ring.</p>';
+    legend='Rings have different sizes so close estimates remain visible. Size carries no uncertainty information.';
+    note=r.eligibility==='scored'?'The predictions use only the left frame and its preceding second. The right frame was withheld until scoring.':'Unscored frame · '+r.eligibility.replaceAll('_',' ')+'. No prediction is substituted.';
+  }
+  $('b').innerHTML=b;$('legendB').textContent=legend;$('stats').innerHTML=info;$('note').textContent=note;
+}
+function stop(){clearInterval(timer);timer=null;$('play').textContent='Play'}
+function seek(f){stop();t=Math.max(0,Math.min(+$('seek').max,f));draw()}
+function show(i,f,m='forecast'){stop();mode=m;$('clip').value=i;t=f;draw()}
+function example(metric,mode='forecast'){
+  let best=-Infinity,key;
+  for(const i in clips)clips[i].forEach((r,t)=>{const x=metric(r,clips[i][t+6]);if(x>best){best=x;key=[i,t]}});
+  show(...key,mode);
+}
+$('clip').onchange=()=>show(id(),10);$('seek').oninput=e=>seek(+e.target.value);
+$('next').onclick=()=>seek(t+1);$('prev').onclick=()=>seek(t-1);
+$('play').onclick=()=>{
+  if(timer)return stop();
+  if(t===+$('seek').max)t=0;draw();$('play').textContent='Pause';
+  timer=setInterval(()=>{if(t===+$('seek').max)return stop();t++;draw()},100);
+};
+for(const [k,d] of [['win',1],['loss',-1]])$(k).onclick=()=>example((r,q)=>r.eligibility==='scored'?d*(error(r,q,'current')-error(r,q,'history')):-Infinity);
+$('gap').onclick=()=>example(r=>r.eligibility==='input_gap'?1:0);
+$('match').onclick=()=>show(m.episode,0,'match');
+$('pose').onclick=()=>example(r=>r.original_error??-1,'pose');
+$('back').onclick=()=>show(id(),mode==='match'?+m.start+t:t);
+draw();
+</script></html>

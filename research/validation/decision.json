@@ -1,0 +1,14 @@
+{
+  "episodes": 40,
+  "possible": 7986,
+  "scored": 7939,
+  "coverage": 0.994115,
+  "repeated_paths": 3,
+  "decision": "inconclusive",
+  "gain_px": -0.002286,
+  "lower_px": -0.007909,
+  "upper_px": 0.003622,
+  "wins": 18,
+  "beats_baselines": false,
+  "split": "blind"
+}

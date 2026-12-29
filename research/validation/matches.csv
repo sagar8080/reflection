@@ -1,0 +1,4 @@
+episode,start,other,other_start,distinct_positions,identical_unrounded,max_coordinate_delta_px
+94,130,88,136,1,False,0.5
+94,131,88,137,2,False,0.5
+94,132,88,138,2,False,0.5

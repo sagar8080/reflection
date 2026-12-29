@@ -1,10 +1,12 @@
 """Each control should be able to break the decision, even with a strong mean gain."""
 import unittest
 
+import duckdb
 import numpy as np
 
+from research.push.data import REVISION
 from research.validation.observe import NAMES, displacements, paths, settings
-from research.validation.score import decision
+from research.validation.score import decision, validate
 from research.validation.transfer import coverage
 
 
@@ -64,3 +66,24 @@ class Validation(unittest.TestCase):
         for row in self.results:
             row.update(current_px=1.,velocity_px=.79)
         self.assertEqual(self.verdict(),"keep experimental")
+
+    def test_corrupted_evidence_cannot_enter_the_join(self):
+        with duckdb.connect() as db:
+            db.execute("""
+                CREATE TABLE forecasts AS SELECT 80 AS episode, 0 AS frame, 0 AS time_ms,
+                 'file' AS video_sha256, 'model' AS model_sha256,
+                 'mapping' AS calibration_sha256, ? AS revision
+            """, [REVISION])
+            db.execute("CREATE TABLE logs AS SELECT episode,frame,video_sha256 FROM forecasts")
+            validate(db, [80], "model", "mapping")
+            for edit in ("UPDATE forecasts SET time_ms=100",
+                         "UPDATE forecasts SET calibration_sha256='other'",
+                         "UPDATE logs SET video_sha256='new'",
+                         "DELETE FROM logs",
+                         "INSERT INTO forecasts FROM forecasts"):
+                with self.subTest(edit=edit):
+                    db.execute("BEGIN")
+                    db.execute(edit)
+                    with self.assertRaises(ValueError):
+                        validate(db, [80], "model", "mapping")
+                    db.execute("ROLLBACK")
