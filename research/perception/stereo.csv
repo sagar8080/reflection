@@ -1,0 +1,4 @@
+sequence,top_found,top_clear,top_matched,front_found,front_clear,front_matched,clear,emitted,correct,error_mm,sensitivity_mm,hold_matches,hold_f1,velocity_matches,velocity_f1
+6,91,58,56,40,60,39,56,38,33,4.1424,0.3926,24,0.51064,24,0.51064
+7,162,115,107,94,57,48,45,84,35,4.9353,0.4757,31,0.48062,34,0.52713
+8,314,250,236,314,240,212,199,259,160,4.2359,0.3234,148,0.64629,141,0.61572

@@ -4,6 +4,10 @@
 
 Each experiment links to its data, assumptions and instructions for reproducing the result. Run commands from the repository root.
 
+## Can two cameras agree on the wrong object?
+
+Yes. In one stereo pair the two lines of sight passed within 0.10 mm, but matched different fish. In a separate test, the camera tracked a robot tool better than assuming it stood still on all 16 new recordings. It still missed by 206 mm in one interval. [Inspect both failures and the independent sensor check](perception.md).
+
 ## Did the robot forecast hold up on new videos?
 
 **We found no reason to keep the more complicated forecast.** We froze the rules before opening 40 more [robot pushing videos](https://huggingface.co/datasets/movensys/dobot_cr3a_pushT_task). Reflection predicted where the visible center of the block would be 0.6 seconds later. We scored 7,939 predictions and gave every recording equal weight.

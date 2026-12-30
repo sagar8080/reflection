@@ -2,7 +2,24 @@
 
 ## Current state
 
-**Milestone 14 · Blind validation and detector transfer.** Read the [results, replay and commands](docs/validation.md) and [frozen protocol](research/validation/PROTOCOL.md). No retuning. Keep block-only prediction as a comparison. The 600 ms history model missed by 2.601 px versus 2.599 for the latest interaction and 2.533 for block alone. Three overlapping rounded path matches between test clips 88 and 94 triggered the independence rule. The official result remains inconclusive. The detector produced no complete forecast inputs on the second robot. Dobot 000–119 and 199–230 and the LeWAM left-camera evaluation set are now examined. **Keep 120–198 unopened** until the next protocol. Separate camera adaptation from evaluation. Seek independently measured object pose and contact before learning collision rules.
+**Milestone 15 · Grayscale perception and independent motion checks.** Start with the [results and local viewer](docs/perception.md) and [frozen protocol](research/perception/PROTOCOL.md). Stereo linked the same annotated fish in 228 of 381 proposed pairs. A 0.095 mm ray gap still linked different IDs. On 16 new robot recordings, grayscale tool displacement missed by 15.46 mm over 600 ms versus 33.38 mm for assuming no motion. The worst miss was 206.01 mm. Tool telemetry cannot validate block pose or contact. Preserve the kernel and keep learned interactions experimental. Next seek independent poses for the same objects seen across cameras and measure how often ambiguous identities can be rejected. **Reserve Dobot 136–198** until another protocol. Episodes 000–135 and 199–230 are examined.
+
+On macOS arm64 with Python 3.13.5 in `pulse-venv`, Blood 0.0.23 and the four native binaries, both demos agreed. All 114 Python tests passed without skips. Each Blood run executed and passed 12 tests without skips. The [experiment commands and versions](docs/perception.md#reproduce-and-check) cover repeatability, the independent SQL check and the viewer. Both failure shortcuts were checked in a browser. From the root after activating the environment, run the regression checks with the pinned Blood compiler on PATH.
+
+```sh
+set -e
+export REFLECTION_ENGINE="$PWD/kernel/build/packing" PYTHONPATH="$PWD/.local/python:$PWD/studio"
+python3 tools/demo.py
+python3 tools/demo.py --engine "$REFLECTION_ENGINE"
+python3 -m unittest discover -s tests -v
+for dir in studio research/*/
+do
+  python3 -m unittest discover -s "$dir" -q
+done
+(cd kernel && export BLOOD_NO_VERDICT_CACHE=1 && blood test && blood test --release && blood test --asan)
+```
+
+**Milestone 14 · Blind validation and detector transfer.** Read the [results, replay and commands](docs/validation.md) and [frozen protocol](research/validation/PROTOCOL.md). No retuning. Keep block-only prediction as a comparison. The 600 ms history model missed by 2.601 px versus 2.599 for the latest interaction and 2.533 for block alone. Three overlapping rounded path matches between test clips 88 and 94 triggered the independence rule. The official result remains inconclusive. The detector produced no complete forecast inputs on the second robot. Dobot 000–119 and 199–230 and the LeWAM left-camera evaluation set are now examined. At that point 120–198 were reserved. See Milestone 15 for the current split. Separate camera adaptation from evaluation. Seek independently measured object pose and contact before learning collision rules.
 
 On macOS arm64 the two demos agreed, 108 Python tests passed without skips and all 12 Blood tests passed in development, release and AddressSanitizer modes. Checks covered repeated processing, scalar recomputation of 57,323 forecasts, corrupted input rejection, and desktop browser playback. No changes to Studio or the kernel.
 

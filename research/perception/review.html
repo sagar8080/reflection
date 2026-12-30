@@ -1,0 +1,141 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Reflection · Measurement review</title>
+<style>
+*{box-sizing:border-box}body{background:#10161b;color:#eef6f7;margin:28px auto;padding:0 22px;max-width:1110px;font:16px/1.5 system-ui}
+header,nav,footer{display:flex;gap:10px;align-items:center;flex-wrap:wrap}header{justify-content:space-between}
+strong,b{color:#89ead3}h1{font-size:25px;margin:0}h2{font-size:14px;margin:0 0 10px;color:#c5d3db}
+button,select{padding:9px 14px;background:#202e37;border:1px solid #42515b;color:inherit;border-radius:7px;font:inherit;cursor:pointer}
+button[aria-pressed=true],button:hover{background:#89ead3;color:#10252a}input{flex:1;accent-color:#89ead3;min-width:125px}
+main{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin:18px 0}
+article,section{padding:16px;background:#1b252d;border-radius:12px;min-width:0}canvas{width:100%;display:block;border-radius:6px}
+section{margin:16px 0;font-variant-numeric:tabular-nums}p,footer{color:#b8c8d0}span{color:#ffd284}
+@media(max-width:670px){main{grid-template-columns:1fr}body{margin:12px auto}}
+</style>
+<header><h1><strong>Reflection</strong> / Measurement review</h1>
+<nav><button id="stereo">Stereo identity</button><button id="robot">Tool motion</button></nav></header>
+<p id="hint"></p>
+<nav><label>Recording <select id="clip"></select></label>
+<button id="prev" aria-label="Previous frame">−</button><button id="next" aria-label="Next frame">+</button>
+<input type="range" id="frame" min="0" value="0" aria-label="Frame index"><output id="time"></output></nav>
+<main><article><h2></h2><canvas></canvas></article><article><h2></h2><canvas></canvas></article></main>
+<nav><button id="jump"></button><label id="picker">Track <select id="track"></select></label></nav>
+<section id="detail" aria-live="polite"></section>
+<footer id="note"></footer>
+<script>
+const data=__DATA__
+const el=id=>document.getElementById(id)
+const clip=el("clip"), slider=el("frame"), track=el("track")
+let stereo, times, revision=0
+function draw(index, title, path, dots, rev) {
+  const panel=document.querySelectorAll("article")[index], canvas=panel.querySelector("canvas")
+  panel.querySelector("h2").textContent=title
+  const ctx=canvas.getContext("2d"), img=new Image()
+  ctx.clearRect(0,0,canvas.width,canvas.height)
+  img.onerror=()=>{if (rev===revision) panel.querySelector("h2").textContent="Source frame unavailable"}
+  img.onload=()=>{
+    if (rev!==revision) return
+    const scale=stereo ? 1 : 2
+    canvas.width=img.width*scale
+    canvas.height=img.height*scale
+    ctx.drawImage(img,0,0,canvas.width,canvas.height)
+    for (const [point,color,r,label] of dots) {
+      if (!point) continue
+      const [x,y]=point.map(p=>p*scale)
+      ctx.beginPath()
+      ctx.arc(x,y,r,0,2*Math.PI)
+      ctx.strokeStyle="#0b141b"
+      ctx.lineWidth=r/4
+      ctx.stroke()
+      ctx.strokeStyle=color
+      ctx.lineWidth=r/7
+      ctx.stroke()
+      if (label) {
+        ctx.font="bold 70px system-ui"
+        ctx.strokeStyle="#10161b"
+        ctx.strokeText(label,x+r,y)
+        ctx.fillStyle=color
+        ctx.fillText(label,x+r,y)
+      }
+    }
+  }
+  img.src=path
+}
+function show() {
+  const s=clip.value,t=times[+slider.value],rev=++revision
+  el("time").textContent="Frame "+t
+  const mint="#80ffde",gold="#ffce62"
+  if(stereo) {
+    const pairs=data.stereo[s][t], wanted=track.value
+    track.replaceChildren(...pairs.map(p=>new Option(p.track,p.track)))
+    if(pairs.some(p=>p.track==wanted)) track.value=wanted
+    const selected=pairs.find(p=>p.track==track.value)
+    for (const [i,v] of ["T","F"].entries()) {
+      const path="../../local-data/zef/0"+s+"/img"+v+"/"+String(t).padStart(6,"0")+".jpg"
+      const dots=pairs.map(p=>[p[v],p===selected?mint:"white",p===selected?64:32,p===selected?p.track:""])
+      draw(i,i?"Front camera":"Top camera",path,dots,rev)
+    }
+    const p=selected
+    if (!p) {el("detail").textContent="No stereo pair at this frame."; return}
+    const label=!p.top||!p.front?"Unverified":p.top===p.front?"Same annotated ID":"Different annotated IDs"
+    el("detail").innerHTML="<b>Track "+p.track+"</b> &nbsp; "+label+" · top "+(p.top||"unknown")+" / front "+(p.front||"unknown")+
+      "<br>Ray gap "+p.gap.toFixed(2)+" mm · Estimated 3D shift for 1 px noise "+
+      (p.rms==null?"unavailable near boundary":p.rms.toFixed(2)+" mm")
+  } else {
+    const series=data.robot[s],p=series[t]
+    for (const [i,f] of [t,t+6].entries()) {
+      const r=series[f]
+      draw(i,i?"600 ms later":"Start of measurement","frames/"+s+"/"+f+".jpg",
+           [[r.sensor,gold,21],[r.camera,mint,13]],rev)
+    }
+    el("detail").innerHTML="<b>Displacement error "+p.error.toFixed(2)+" mm</b> · Assuming no motion "+p.zero.toFixed(2)+
+      " mm<br>"+(p.error<=data.radius?"Within":"Outside")+" the "+data.radius.toFixed(2)+" mm calibration radius"
+  }
+}
+function reset(index=0) {
+  times=stereo?Object.keys(data.stereo[clip.value]).map(Number):data.robot[clip.value].slice(0,-6).map((_,i)=>i)
+  slider.max=times.length-1
+  slider.value=index
+  track.replaceChildren()
+  show()
+}
+function mode(flag) {
+  stereo=flag
+  el("stereo").setAttribute("aria-pressed",flag)
+  el("robot").setAttribute("aria-pressed",!flag)
+  el("picker").hidden=!flag
+  const dataset=flag?data.stereo:data.robot
+  clip.replaceChildren(...Object.keys(dataset).map(s=>new Option(s,s)))
+  el("hint").innerHTML=flag?"Select a <b>track</b> to see the same proposed identity in both cameras. White rings show other pairs.":
+    "Compare the <b>camera estimate</b> with the <span>robot reading</span> projected back into the image."
+  el("jump").textContent=flag?"Closest rays with different IDs":"Largest measurement error"
+  el("note").textContent=flag?"3D-ZeF · The labels come from the images. A small ray gap cannot establish identity.":
+    "Movensys Dobot CR3A · Only the tool has a separate position reading. Both images contribute to the measurement."
+  reset()
+}
+el("jump").onclick=()=>{
+  let best
+  for(const [s,series] of Object.entries(stereo?data.stereo:data.robot)){
+    Object.values(series).forEach((row,i)=>{
+      if(stereo){
+        for(const p of row) if(p.top&&p.front&&p.top!==p.front&&(!best||p.gap<best.value))
+          best={s,i,track:p.track,value:p.gap}
+      } else if(row.error!=null&&(!best||row.error>best.value)) best={s,i,value:row.error}
+    })
+  }
+  if(!best) return
+  clip.value=best.s
+  reset(best.i)
+  if(stereo){track.value=best.track;show()}
+}
+el("prev").onclick=()=>{slider.stepDown();show()}
+el("next").onclick=()=>{slider.stepUp();show()}
+slider.oninput=track.onchange=show
+clip.onchange=()=>reset()
+el("stereo").onclick=()=>mode(true)
+el("robot").onclick=()=>mode(false)
+mode(true)
+</script>
+</html>

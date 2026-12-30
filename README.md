@@ -36,7 +36,7 @@ Choose **Try a sample → Coincidences** and click the row to jump to frame 81. 
 
 ## From observations to simulations
 
-These two research viewers run separately from Studio. Each uses a model built for its experiment.
+These research viewers run separately from Studio. [Check video measurements against robot readings](docs/perception.md).
 
 ### Did the robot touch the block?
 

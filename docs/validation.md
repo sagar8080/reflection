@@ -20,7 +20,7 @@ The [protocol](../research/validation/PROTOCOL.md) went into Git at `e81c692`. W
 | Dobot 000–063 | Earlier training. Only 000–011 supplied rigid calibration. |
 | Dobot 064–079 and 199–230 | Previously examined. Available for development. |
 | Dobot 080–119 | New test, all 40 in order with no success filter. Now examined. |
-| Dobot 120–198 | 79 recordings still reserved. |
+| Dobot 120–198 | Reserved at Milestone 14. [Milestone 15](perception.md) later examined 120–135. |
 | LeWAM left camera, all 30 episodes | Separate real robot, detector coverage only. Now examined. |
 
 Mohsin Ali's [Movensys Dobot CR3A Push-T](https://huggingface.co/datasets/movensys/dobot_cr3a_pushT_task) documents that 201–230 started near the goal. This accounts for 30 of 32 clips in the [earlier test](video-interactions.md). The source also distinguishes measured pusher position from tracked block pose. It does not establish an independent block position sensor. We used the same [pinned revision](https://huggingface.co/datasets/movensys/dobot_cr3a_pushT_task/tree/bd06ff288b3a66a0cfeac96e144c2c637bdbbbfb). The second setup is [LeWAM's real Rebot B601 PushT evaluation](https://huggingface.co/datasets/LeWAM/lewam_eval_pusht_diffusion_wide/tree/c18522f538bf7fd7a347a724fb961cb5ba56bf46). Both datasets are Apache-2.0. Source files, timestamps, detailed estimates and preview images remain local.
