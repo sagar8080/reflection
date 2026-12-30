@@ -52,6 +52,7 @@ class IdentityTests(unittest.TestCase):
     def test_global_assignment_avoids_greedy_dead_end(self):
         self.assertEqual(match(np.array([[.05, .2], [.1, .9]]), .5), [(0, 1), (1, 0)])
         self.assertEqual(match(np.array([[np.inf]]), .5), [])
+        self.assertEqual(match(np.array([[60., 42.], [31., 0.5]]), 40), [(1, 1)])
 
     def test_crossing_requires_motion(self):
         def crossing(use_motion):

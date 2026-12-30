@@ -13,7 +13,7 @@ def match(cost, limit):
     valid = np.isfinite(cost) & (cost <= limit)
     # One dummy costs more than all possible accepted edges together.
     penalty = (min(n, m) + 1) * (1 + np.max(limit))
-    padded = np.full((n, m+n), penalty)
+    padded = np.full((n, m+n), penalty, dtype=float)
     padded[:, :m] = np.where(valid, cost, np.inf)
     rows, cols = linear_sum_assignment(padded)
     return [(int(i), int(j)) for i, j in zip(rows, cols) if j < m]
