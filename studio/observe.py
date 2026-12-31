@@ -146,15 +146,22 @@ def query(target, sql):
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("action", choices=("index", "query"))
+    parser.add_argument("action", choices=("index", "query", "sample", "robot"))
     parser.add_argument("database", type=Path)
     parser.add_argument("movie", nargs="?", type=Path)
+    parser.add_argument("--engine", type=Path)
     args = parser.parse_args()
     try:
         if args.action == "query":
             result = query(args.database, sys.stdin.read())
         else:
+            if args.action == "sample":
+                from sample import create
+                create(args.movie)
             result = index(args.movie, args.database)
+            if args.action == "robot":
+                from motion import attach
+                attach(args.database, result, args.movie.with_name("robot.json"), args.engine)
         print(json.dumps(result, default=str, allow_nan=False))
     except Exception as exc:
         sys.exit(str(exc))

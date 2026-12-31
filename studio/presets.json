@@ -2,5 +2,9 @@
   "events": "SELECT t_s, kind, value, unit\nFROM events\nORDER BY t_s, kind",
   "frames": "SELECT t_s, frame_no, brightness_pct, change_pct\nFROM frames\nORDER BY t_s",
   "audio": "SELECT t_s, end_s, rms_dbfs, peak_dbfs\nFROM audio\nORDER BY rms_dbfs DESC, t_s",
-  "both": "SELECT v.t_s, v.frame_no, a.value AS dbfs\nFROM events v JOIN events a\n  ON round(abs(v.t_s - a.t_s), 6) <= 0.2\nWHERE v.kind = 'Visual change'\n  AND a.kind = 'Loud audio'\nORDER BY v.t_s, a.t_s"
+  "both": "SELECT v.t_s, v.frame_no, a.value AS dbfs\nFROM events v JOIN events a\n  ON round(abs(v.t_s - a.t_s), 6) <= 0.2\nWHERE v.kind = 'Visual change'\n  AND a.kind = 'Loud audio'\nORDER BY v.t_s, a.t_s",
+  "visual": "SELECT t_s, frame_no, value AS change_pct\nFROM events WHERE kind = 'Visual change'\nORDER BY t_s",
+  "sounds": "SELECT t_s, value AS rms_dbfs\nFROM events WHERE kind = 'Loud audio'\nORDER BY t_s",
+  "motion": "SELECT t_s, frame_index,\n       round(error_mm, 2) AS error_mm\nFROM motion WHERE error_mm IS NOT NULL\nORDER BY error_mm DESC, t_s",
+  "forecasts": "SELECT t_s, speed_pct,\n       round(miss_mm, 2) AS miss_mm\nFROM projections\nWHERE t_s = {time} AND horizon_ms = {ms}\nORDER BY speed_pct"
 }
