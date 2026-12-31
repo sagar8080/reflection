@@ -2,12 +2,19 @@
 
 ## Current state
 
-**Milestone 15 · Grayscale perception and independent motion checks.** Start with the [results and local viewer](docs/perception.md) and [frozen protocol](research/perception/PROTOCOL.md). Stereo linked the same annotated fish in 228 of 381 proposed pairs. A 0.095 mm ray gap still linked different IDs. On 16 new robot recordings, grayscale tool displacement missed by 15.46 mm over 600 ms versus 33.38 mm for assuming no motion. The worst miss was 206.01 mm. Tool telemetry cannot validate block pose or contact. Preserve the kernel and keep learned interactions experimental. Next seek independent poses for the same objects seen across cameras and measure how often ambiguous identities can be rejected. **Reserve Dobot 136–198** until another protocol. Episodes 000–135 and 199–230 are examined.
+**Milestone 16 · Offline Studio demo.** Start with the [one-minute walkthrough, build steps and limits](docs/studio.md#robot-demo). Studio now opens on Daybreak. The robot recording uses the examined Dobot 128, the existing camera tracker and the separate measured tool channel. Projections come from the unchanged Blood motion executable. Changing a speed assumption compares the path with the original recording. No learned interaction rules were enabled. Keep Dobot 136–198 reserved.
 
-On macOS arm64 with Python 3.13.5 in `pulse-venv`, Blood 0.0.23 and the four native binaries, both demos agreed. All 114 Python tests passed without skips. Each Blood run executed and passed 12 tests without skips. The [experiment commands and versions](docs/perception.md#reproduce-and-check) cover repeatability, the independent SQL check and the viewer. Both failure shortcuts were checked in a browser. From the root after activating the environment, run the regression checks with the pinned Blood compiler on PATH.
+On macOS arm64, Python 3.13.5, PyAV 19.1.0, NumPy 2.4.4, SciPy 1.18.0, DuckDB 2.0.1, Blood 0.0.23, Rust 1.99.1, Tauri CLI 2.11.2 and PyInstaller 6.22.3, the regression commands below passed 118 Python tests and all 12 Blood tests per mode with no skips. Both demos reported waits of 59 and 22 seconds. The Studio suite now includes four motion checks. From the root, run `python3 -m unittest discover -s studio -v` with the motion executable built. Cargo formatting, Clippy with warnings denied and syntax checks for the three UI scripts passed.
+
+`studio/package-demo.sh` generated a local ad-hoc signed app. Verified its signature, native launches, timestamp seeking, playback, custom SQL and the fork comparison. All 119 displacement errors matched the research run. All 5,640 projection rows passed position and endpoint checks. The worker ran outside the repository with a cleared environment. The development build still needs a checkout. The standalone build is a local demo awaiting distribution review. Keep the app, videos, prepared observations and generated indexes outside Git.
+
+### Regression commands
+
+Build the four native executables first. Run from the root with the pinned Blood compiler on PATH.
 
 ```sh
 set -e
+source ../pulse-venv/bin/activate
 export REFLECTION_ENGINE="$PWD/kernel/build/packing" PYTHONPATH="$PWD/.local/python:$PWD/studio"
 python3 tools/demo.py
 python3 tools/demo.py --engine "$REFLECTION_ENGINE"
@@ -18,6 +25,10 @@ do
 done
 (cd kernel && export BLOOD_NO_VERDICT_CACHE=1 && blood test && blood test --release && blood test --asan)
 ```
+
+**Milestone 15 · Grayscale perception and independent motion checks.** Start with the [results and local viewer](docs/perception.md) and [frozen protocol](research/perception/PROTOCOL.md). Stereo linked the same annotated fish in 228 of 381 proposed pairs. A 0.095 mm ray gap still linked different IDs. On 16 new robot recordings, grayscale tool displacement missed by 15.46 mm over 600 ms versus 33.38 mm for assuming no motion. The worst miss was 206.01 mm. Tool telemetry cannot validate block pose or contact. Preserve the kernel and keep learned interactions experimental. Next seek independent poses for the same objects seen across cameras and measure how often ambiguous identities can be rejected. **Reserve Dobot 136–198** until another protocol. Episodes 000–135 and 199–230 are examined.
+
+On macOS arm64 with Python 3.13.5 in `pulse-venv`, Blood 0.0.23 and the four native binaries, both demos agreed. All 114 Python tests passed without skips. Each Blood run executed and passed 12 tests without skips. The [experiment commands and versions](docs/perception.md#reproduce-and-check) cover repeatability, the independent SQL check and the viewer. Both failure shortcuts were checked in a browser. The same root regression commands above apply with the pinned compiler on PATH.
 
 **Milestone 14 · Blind validation and detector transfer.** Read the [results, replay and commands](docs/validation.md) and [frozen protocol](research/validation/PROTOCOL.md). No retuning. Keep block-only prediction as a comparison. The 600 ms history model missed by 2.601 px versus 2.599 for the latest interaction and 2.533 for block alone. Three overlapping rounded path matches between test clips 88 and 94 triggered the independence rule. The official result remains inconclusive. The detector produced no complete forecast inputs on the second robot. Dobot 000–119 and 199–230 and the LeWAM left-camera evaluation set are now examined. At that point 120–198 were reserved. See Milestone 15 for the current split. Separate camera adaptation from evaluation. Seek independently measured object pose and contact before learning collision rules.
 

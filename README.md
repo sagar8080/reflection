@@ -1,26 +1,47 @@
 # Reflection
 
-**Query a video with SQL. Click a result to see the moment it happened.**
+**Query a video. Fork a moment. Compare the simulation with what happened.**
 
-Reflection is an open-source simulation engine in development. Its desktop MVP, **Studio**, turns picture changes and sounds into searchable events on your Mac.
+Reflection is an open-source simulation engine. Studio runs locally on Apple Silicon.
 
-![Reflection Studio showing the sunset frame at 4 seconds, a SQL query and four events on the sample timeline](docs/screenshots/studio-events.jpg)
+[Run Studio](#run-studio) · [Build the robot demo](docs/studio.md#robot-demo) · [Explore the experiments](docs/walkthroughs.md)
 
-**When did the picture and sound change together?** The sample has two cuts and two sounds. Only **00:04** matches within 200 milliseconds. The second sound comes a full second after the cut.
+## Find the moment
+
+![Daybreak in Reflection Studio with video, SQL results and synchronized picture and sound tracks](docs/screenshots/studio-events.jpg)
+
+Choose **Coincidences**. Two scene changes and two sounds give one match within 200 ms. Click the row to see **00:04**.
 
 <details>
-<summary>See how the Coincidences query narrows four events to one match</summary>
+<summary>See the query and its one matching frame</summary>
 
-![Studio’s Coincidences query returns one row at 4 seconds, frame 81](docs/screenshots/studio-coincidences.jpg)
+![One SQL result at frame 81, four seconds into Daybreak](docs/screenshots/studio-coincidences.jpg)
 
 </details>
 
-## Run Studio on Apple Silicon
+## Change the motion
+
+![Studio showing the robot arm, its sensor reading and a fork of the tool path](docs/screenshots/studio-fork.jpg)
+
+Open **Robot arm**. At **00:02**, keeping the tool’s speed puts it **9.58 mm** from the recorded position 600 ms later. Choose **Stop** and the gap grows to **57.94 mm**. Try **Compare speeds** to see all four alternatives.
 
 <details>
-<summary>Build from source with Rust, Xcode Command Line Tools and Python 3.13</summary>
+<summary>Where did the camera lose the tool?</summary>
 
-Run from the repository root on macOS.
+![The first tracking error links a 206 mm miss to the original recording at 4.4 seconds](docs/screenshots/studio-tracking.jpg)
+
+Select the first **Tracking errors** row. The camera follows the shaft, then the block. Its estimate of how far and in which direction the tip moved misses by **206 mm**. [How we checked the measurements](docs/perception.md).
+
+</details>
+
+## Run Studio
+
+Drop in a local MP4, MOV or M4V to query picture and sound changes. Motion forks require the robot demo’s sensor data. They project the tool in a straight line and leave contact and block motion unresolved.
+
+<details>
+<summary>Launch from source on macOS</summary>
+
+From the repository root with Rust, Xcode Command Line Tools and Python 3.13 installed, run
 
 ```sh
 python3.13 -m venv .venv
@@ -28,28 +49,8 @@ python3.13 -m venv .venv
 cargo run --locked --manifest-path studio/Cargo.toml --features custom-protocol
 ```
 
-[Existing Python environment and app bundle](docs/studio.md)
+Daybreak is generated locally. [Prepare the optional robot recording or package the offline app](docs/studio.md#robot-demo).
 
 </details>
 
-Choose **Try a sample → Coincidences** and click the row to jump to frame 81. Or drop in a local MP4, MOV or M4V and [write your own query](docs/studio.md#use-the-evidence).
-
-## From observations to simulations
-
-These research viewers run separately from Studio. [Check video measurements against robot readings](docs/perception.md).
-
-### Did the robot touch the block?
-
-![Overhead video with the tracked block, its outline on a grid and two estimates of the distance to the robot tool](docs/screenshots/rigid-motion.jpg)
-
-**Contact is uncertain.** One camera calibration shows a **5.1 mm gap**. Another puts the tool **6.6 mm inside** the block’s outline. [Inspect the same frame](docs/rigid.md#see-it-happen).
-
-### How much more thrust would a faster propeller produce?
-
-![The intervention viewer compares the predicted increase of 3.34 N with the measured increase of 3.52 N](docs/screenshots/intervention.jpg)
-
-**The prediction fell short by 0.18 N.** We kept this propeller out of training, simulated the speed increase, then revealed the lab measurements. [Compare both withheld designs](docs/interventions.md).
-
----
-
-[Try a simulation with just Python](docs/walkthroughs.md#try-the-first-fork) · [All experiments](docs/walkthroughs.md) · [Validation results](docs/validation.md) · [Vision](docs/vision.md) · [Contributing](AGENTS.md) · [License](LICENSE)
+[Python simulation](docs/walkthroughs.md#try-the-first-fork) · [Validation](docs/validation.md) · [Vision](docs/vision.md) · [Contributing](AGENTS.md) · [License](LICENSE)

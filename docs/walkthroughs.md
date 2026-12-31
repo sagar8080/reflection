@@ -4,6 +4,10 @@
 
 Each experiment links to its data, assumptions and instructions for reproducing the result. Run commands from the repository root.
 
+## Can the robot keep moving at the same speed?
+
+[Try the Studio demo](studio.md#robot-demo) to change a measured tool velocity and check the endpoint against real motion. Compare the same moment at four speeds, then inspect where the camera lost track.
+
 ## Can two cameras agree on the wrong object?
 
 Yes. In one stereo pair the two lines of sight passed within 0.10 mm, but matched different fish. In a separate test, the camera tracked a robot tool better than assuming it stood still on all 16 new recordings. It still missed by 206 mm in one interval. [Inspect both failures and the independent sensor check](perception.md).
@@ -25,6 +29,8 @@ We had required the extra history to save at least 0.10 pixel over the latest to
 [Compare the flagged clips side by side, inspect missed predictions and reproduce the checks](validation.md).
 
 ## Can we follow the same point when part of an object disappears?
+
+![Rigid motion tracking and the two calibration estimates](screenshots/rigid-motion.jpg)
 
 Imagine covering one end of a T-shaped block with your hand. The center of what you can see moves, even if the block stays still. Reflection now fits the whole T to its visible edges. It can follow both ends of the bar and the tip of the stem as the block slides and turns.
 
@@ -51,6 +57,8 @@ There’s a catch. The tool sometimes hides part of the block. That alone can sh
 [Replay real pushes with tracking overlays, examine misses and run the SQL](video-interactions.md).
 
 ## What if the same propeller spun faster?
+
+![Still-air thrust predictions compared with recorded changes](screenshots/intervention.jpg)
 
 Researchers at the University of Illinois [tested propellers at different speeds](https://m-selig.ae.illinois.edu/props/volume-1/propDB-volume-1.html). Reflection learned from three designs. We kept two other designs out of training, predicted the change in thrust, then checked what the researchers recorded in still air.
 
@@ -193,7 +201,7 @@ The log calls this signal `motor_6`. It cannot tell us whether the robot picked 
 
 ## When did the picture and sound change together?
 
-Open a recording in [Reflection Studio](studio.md) on macOS. Drop a local MP4, MOV or M4V onto the window, or choose **Try a sample**. Select a result to jump to that moment in the video. You can edit the SQL and run it with **⌘ Enter**.
+Open a recording in [Reflection Studio](studio.md) on macOS. Drop a local MP4, MOV or M4V onto the window, or choose **Daybreak**. Select a result to jump to that moment in the video. You can edit the SQL and run it with **⌘ Enter**.
 
 The 12-second sample contains two scene changes and two short sounds. Studio measures the picture and sound independently.
 
@@ -215,7 +223,7 @@ Studio measures changes in pixel brightness and audio levels. A spike could come
 
 **How do we check the measurements?** The sample alone would still look right if Studio reported zero brightness for every frame. We also generate a lossless movie and count exactly how many pixels turn white or black. For audio, we vary the duration of a sound while keeping its peak fixed. [See which deliberate mistakes the tests caught](studio.md#testing-the-tests). These checks use generated inputs. Accuracy on everyday recordings remains unmeasured.
 
-[Launch Studio from source](../README.md#run-studio-on-apple-silicon) or [use the existing Python environment](studio.md).
+[Launch Studio from source](../README.md#run-studio) or [use the existing Python environment](studio.md).
 
 ## What happens if we open a second packing station?
 
